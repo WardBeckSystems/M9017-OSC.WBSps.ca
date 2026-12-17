@@ -9,7 +9,6 @@
 .osc-card { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: 0.72rem; padding: 0 10px; box-sizing: border-box; }
 .osc-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .osc-keys .dv-key { padding: 10px 12px; min-height: 40px; font-size: 0.85rem; flex: 1 1 auto; }
-.osc-mon > .osc-keys { padding: 0 10px; }
 /* the port, as big as the module lets it be */
 .osc-big { font: 800 1.6rem/1.1 ui-monospace, monospace; letter-spacing: 0.04em; text-align: center; }
 .osc-state, .osc-sub-head { font: 700 0.75rem ui-monospace, monospace; letter-spacing: 0.04em; opacity: 0.9; overflow-wrap: anywhere; }
@@ -20,7 +19,7 @@
   background: var(--wbs-strip, #f4f1e6); color: var(--wbs-strip-ink, #111); border: 1px solid var(--wbs-strip-edge, #9a968a); border-radius: 2px; }
 .osc-row { display: grid; grid-template-columns: minmax(0, 1fr) 6em; gap: 6px; }
 .osc-subs, .osc-answer { font-size: 0.72rem; min-height: 3em; max-height: 14em; }
-.osc-strip { font-size: 0.72rem; flex: 1 1 auto; min-height: 0; margin: 0 10px; }
+.osc-strip { font-size: 0.72rem; flex: 1 1 auto; min-height: 0; }
 .osc-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid var(--wbs-strip-rule, #d2cdbd); }
 .osc-r .dv-x { min-width: 28px; min-height: 28px; }
 .osc-r .dv-x:not(:hover) { color: var(--wbs-strip-ink, #111); border-color: var(--wbs-strip-edge, #9a968a); }
