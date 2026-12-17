@@ -1,0 +1,56 @@
+{
+  "modules": [
+    {
+      "model": "M9017",
+      "name": "OSC Server",
+      "foot": "OSC SERVER",
+      "does": "EVERY PARAMETER AN OSC ADDRESS",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/M9017-OSC.WBSps.ca", "path": "rust/src", "crate": "wbs-osc" },
+      "engine": { "plugin": "osc", "device": "server" },
+      "io": { "in": "data", "out": "data" },
+      "guide": [
+        "WATCH PORT. Clients send to this port.",
+        "PUSH CONTROL to let clients set values.",
+        "WATCH IN count up when a client sends."
+      ]
+    },
+    {
+      "model": "M9017",
+      "name": "OSC Try and Send",
+      "foot": "TRY · SEND",
+      "does": "ONE MESSAGE, TO THE TREE OR A DEVICE",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/M9017-OSC.WBSps.ca", "path": "rust/src", "crate": "wbs-osc" },
+      "engine": { "plugin": "osc", "device": "server" },
+      "io": { "in": "data", "out": "data" },
+      "guide": [
+        "TYPE an address, such as /faders/1/level.",
+        "PUSH TRY to read it.",
+        "TYPE a VALUE and PUSH TRY to set it (CONTROL on).",
+        "TYPE HOST and PORT, then PUSH SEND for a device."
+      ]
+    },
+    {
+      "model": "M9017",
+      "name": "OSC Monitor",
+      "foot": "MONITOR",
+      "does": "EVERY OSC MESSAGE, IN AND OUT",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/M9017-OSC.WBSps.ca", "path": "rust/src", "crate": "wbs-osc" },
+      "engine": { "plugin": "osc", "device": "server" },
+      "io": { "in": "data", "out": "nothing" },
+      "guide": [
+        "SEND a message from your own client.",
+        "WATCH the new line: IN, then OUT with the answer.",
+        "PUSH PAUSE to hold the lines."
+      ]
+    }
+  ]
+}

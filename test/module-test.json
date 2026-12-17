@@ -1,0 +1,10 @@
+{
+  "views": [
+    {"view": "discovery", "tab": "OSC", "minModules": 3, "models": ["M9017"], "selectors": {".osc-srv": 1, ".osc-try": 1, ".osc-mon": 1, "#oscAddr": 1}}
+  ],
+  "rust": {"crates": ["wbs-osc"]},
+  "api": [
+    {"path": "/api/osc", "keys": ["port", "serving", "control", "protocol", "addresses", "subscribers", "events"]},
+    {"path": "/api/osc/monitor", "keys": ["rows", "next", "paused"]}
+  ]
+}
