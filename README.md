@@ -12,7 +12,7 @@ Open Sound Control as one more protocol of the Ward-Beck Audio Tap's tree. The t
 SMPTE ST 2138, SNMP and RPC serve: every control of every module (the Tap's parameter registry). Here each one is an
 OSC address. In the XTM: CONTROL → OSC. The number is the port that the server listens on.
 
-The wire follows the specification at [opensoundcontrol.org](https://opensoundcontrol.org) (its source,
+The wire follows the specification at [opensoundcontrol.stanford.edu](https://opensoundcontrol.stanford.edu/) (its source,
 [CNMAT/OpenSoundControl.org](https://github.com/CNMAT/OpenSoundControl.org), is kept here unchanged as the submodule
 `spec/OpenSoundControl.org`): OSC 1.0 (Matt Wright, 2002) and the 1.1 additions (Freed and Schmeder, NIME 2009). The
 tests check the bytes against the examples printed in that spec. No code of another OSC library is used.
