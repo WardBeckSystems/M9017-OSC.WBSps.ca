@@ -1,0 +1,23 @@
+{
+  "view": "discovery-osc",
+  "modules": [
+    {
+      "model": "M9017",
+      "keys": 1,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "M9017",
+      "keys": 3,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "M9017",
+      "keys": 2,
+      "lit": [],
+      "dm": []
+    }
+  ]
+}
