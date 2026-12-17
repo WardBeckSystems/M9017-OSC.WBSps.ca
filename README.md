@@ -32,14 +32,19 @@ Open the XTM at [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Au
 
 1. TYPE an address, such as /faders/1/level.
 2. PUSH TRY to read it.
-3. TYPE a VALUE and PUSH TRY to set it (CONTROL on).
-4. TYPE HOST and PORT, then PUSH SEND for a device.
+3. PUSH CONTROL on the OSC SERVER.
+4. TYPE a VALUE, then PUSH TRY.
+5. TYPE HOST and PORT of a device.
+6. PUSH SEND.
+7. WATCH OUT count up.
 
 **M9017 OSC Monitor**
 
-1. SEND a message from your own client.
-2. WATCH the new line: IN, then OUT with the answer.
-3. PUSH PAUSE to hold the lines.
+1. SET your own client to send here.
+2. WATCH a new IN line.
+3. WATCH the OUT line with the answer.
+4. PUSH PAUSE to hold the lines.
+5. WATCH the lines stop.
 <!-- /made:use -->
 
 ## Controls
@@ -57,7 +62,7 @@ Three modules make the bucket (web/, CONTROL → OSC). Each one shows M9017; the
 <!-- made:io -->
 M9017: in: data only, no audio; out: data only, no audio.
 
-M9017: in: data only, no audio; out: –.
+M9017: in: data only, no audio; out: nothing.
 <!-- /made:io -->
 
 ## Hooks and handles
