@@ -253,7 +253,10 @@ fn timer() {
 /// Serves UDP on `s` forever.
 pub fn serve_udp(s: UdpSocket) {
     let Ok(r) = s.try_clone() else { return };
-    let _ = UDP.set(s);
+    // Only the OSC port's socket sends the answers and the subscriptions. Why: another listener (the test of a taken
+    // port) that got here first took UDP, and every answer then left from its port: a client connected to the OSC
+    // port never heard them (flaky a_subscriber_follows_the_changes, Tap #56).
+    let _keep = if s.local_addr().is_ok_and(|a| a.port() == crate::port()) { UDP.set(s).err() } else { Some(s) };
     let mut buf = vec![0u8; MAX_PACKET];
     loop {
         match r.recv_from(&mut buf) {
