@@ -312,7 +312,26 @@ fn the_service_methods() {
         ]
     );
     assert_eq!(send("/wbs/subscribe", vec![]).replies[0].addr, "/wbs/error", "the XTM does not subscribe");
-    assert_eq!(send("/wbs/nope", vec![]).replies[0].addr, "/wbs/error");
+    assert!(send("/wbs/nope", vec![]).replies.is_empty(), "an unknown method is not answered (no error ping-pong)");
+}
+
+/// An answer is never answered, and a set that changes nothing is not echoed: two services that answer each other stop
+/// at once (user, 2026-12-17: "control protocols only pass on real data not data from others").
+#[test]
+fn an_answer_is_never_answered() {
+    setup();
+    for (a, args) in [
+        ("/wbs/pong", vec![]),
+        ("/wbs/error", vec![Arg::Str("/x".into()), Arg::Str("why".into())]),
+        ("/wbs/version", vec![Arg::Str("wbs-osc/1".into()), Arg::Str("1".into())]),
+        ("/wbs/control", vec![Arg::True]),
+        ("/wbs/list", vec![Arg::Str("coms".into()), Arg::Str("faders".into())]),
+        ("/wbs/info", vec![Arg::Str("/osctest/level".into()), Arg::Str("LEVEL".into())]),
+        ("/wbs/subscribed", vec![Arg::Str("//*".into()), Arg::Int(60)]),
+    ] {
+        assert!(send(a, args).replies.is_empty(), "{a} is an answer");
+    }
+    assert!(!send("/wbs/version", vec![]).replies.is_empty(), "a question is answered");
 }
 
 #[test]
@@ -459,14 +478,14 @@ fn the_face_tries_and_sends() {
     setup();
     let r = post(json!({"message": {"address": "/osctest/temp", "args": []}}).as_object().unwrap()).unwrap();
     assert_eq!(r["replies"][0], json!({"address": "/osctest/temp", "args": [41.5], "text": "41.5"}));
-    // SEND: to a device (here a socket of the test), from the Tap's OSC port
+    // SEND: to a device (here a socket of the test), from a socket of its own (its answers are shown, never dispatched)
     let dev = UdpSocket::bind("127.0.0.1:0").unwrap();
     dev.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
     let to = dev.local_addr().unwrap();
     post(json!({"send": {"host": "127.0.0.1", "port": to.port(), "address": "/1/fader1", "args": [0.5, 3, "x", true]}}).as_object().unwrap()).unwrap();
     let mut buf = [0u8; 512];
     let (n, from) = dev.recv_from(&mut buf).unwrap();
-    assert_eq!(from.port(), port(), "from the OSC port: the device answers there");
+    assert_ne!(from.port(), port(), "not from the OSC port: an answer must not come in as a command");
     assert_eq!(Packet::decode(&buf[..n]).unwrap(), Packet::Message(Message::new("/1/fader1", vec![Arg::Float(0.5), Arg::Int(3), Arg::Str("x".into()), Arg::True])));
     let m = monitor("since=0");
     assert!(m["rows"].as_array().unwrap().iter().any(|r| r["addr"] == "/1/fader1" && r["dir"] == "out"));

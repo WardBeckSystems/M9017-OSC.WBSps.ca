@@ -105,6 +105,28 @@ pub fn send_to(to: SocketAddr, m: &Message) -> Result<usize, String> {
     s.send_to(&b, to).map_err(|e| format!("{to}: {e}"))
 }
 
+/// Sends `m` to `to` from a socket of its own (not the OSC port), and gives what comes back within 300 ms.
+///
+/// Why: the answers to a SEND are shown, never dispatched. Sent from the OSC port, the other side's answers would come
+/// in as commands and be answered again: two Taps would echo each other (user, 2026-12-17: "control protocols only
+/// pass on real data not data from others"). Another device's value goes on only through LOGIC.
+pub fn send_alone(to: SocketAddr, m: &Message) -> Result<(usize, Vec<Message>), String> {
+    let s = std::net::UdpSocket::bind(if to.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" }).map_err(|e| e.to_string())?;
+    let n = s.send_to(&m.encode(), to).map_err(|e| format!("{to}: {e}"))?;
+    let _ = s.set_read_timeout(Some(std::time::Duration::from_millis(300)));
+    let mut back = Vec::new();
+    let mut buf = vec![0u8; 65_536];
+    while let Ok((len, from)) = s.recv_from(&mut buf) {
+        if from.ip() != to.ip() || back.len() >= 64 {
+            continue;
+        }
+        if let Ok(Packet::Message(r)) = Packet::decode(&buf[..len]) {
+            back.push(r);
+        }
+    }
+    Ok((n, back))
+}
+
 /// One packet taken in: decoded, dispatched now or kept for its time, its answers sent back.
 pub fn packet(peer: &Peer, bytes: &[u8]) {
     PACKETS.fetch_add(1, Ordering::Relaxed);

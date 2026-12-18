@@ -301,13 +301,17 @@ pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
         use std::net::ToSocketAddrs;
         let to = (host, p).to_socket_addrs().map_err(|e| format!("{host}: {e}"))?.next().ok_or_else(|| format!("{host}: no address"))?;
         let msg = osc::Message::new(addr, args_of(&s["args"]));
-        let n = server::send_to(to, &msg)?;
+        let (n, back) = server::send_alone(to, &msg)?;
         {
             let mut st = state();
             st.msgs_out += 1;
             row(&mut st, "out", &Peer::Udp(to), addr, &osc::args_text(&msg.args), "sent from the XTM");
+            for r in &back {
+                row(&mut st, "in", &Peer::Udp(to), &r.addr, &osc::args_text(&r.args), "its answer: shown only");
+            }
         }
-        return Ok(json!({"sent": n, "to": to.to_string()}));
+        let replies: Vec<Value> = back.iter().map(|r| json!({"address": r.addr, "args": r.args.iter().map(osc::arg_json).collect::<Vec<_>>(), "text": osc::args_text(&r.args)})).collect();
+        return Ok(json!({"sent": n, "to": to.to_string(), "replies": replies}));
     }
     Ok(status())
 }

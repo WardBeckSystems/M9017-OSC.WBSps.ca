@@ -70,15 +70,15 @@ pub fn address(p: &Param) -> String {
 /// Each parameter that `pattern` matches (a literal address: that one alone, quickly).
 pub fn matching(pattern: &str) -> Vec<Entry> {
     if osc::is_literal(pattern) {
-        return pattern.strip_prefix('/').and_then(params::find).into_iter().collect();
+        return pattern.strip_prefix('/').and_then(params::find_served).into_iter().collect();
     }
-    params::all().into_iter().filter(|e| osc::matches(pattern, &address(&e.param))).collect()
+    params::served().into_iter().filter(|e| osc::matches(pattern, &address(&e.param))).collect()
 }
 
 /// The modules: the first part of every path, in the registry's order.
 pub fn modules() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for e in params::all() {
+    for e in params::served() {
         let m = e.param.path.split('/').next().unwrap_or("").to_string();
         if !out.contains(&m) {
             out.push(m);
@@ -244,7 +244,10 @@ pub fn dispatch(peer: &Peer, m: &Message) -> Done {
             read += 1;
             continue;
         }
+        let before = e.value.clone();
         match arg_value(p, &m.args[0]).and_then(|v| set_value(p, &v)) {
+            // No echo when nothing changed: a value that comes back (another service's echo) ends there.
+            Ok(now) if now == before => set += 1,
             Ok(now) => {
                 set += 1;
                 replies.push(Message::new(a, vec![value_arg(p, &now)]));
@@ -303,8 +306,25 @@ fn text_arg(m: &Message, i: usize) -> Option<String> {
     }
 }
 
+/// Tells if `m` is an answer of another OSC service (its pong, error, version, list or info reply), not a question.
+///
+/// Why: an answer is never answered. Two Taps that answered each other's answers would do so with no end, a feedback
+/// cascade (user, 2026-12-17: "control protocols only pass on real data not data from others").
+pub fn is_answer(m: &Message) -> bool {
+    match m.addr.as_str() {
+        "/wbs/pong" | "/wbs/error" | "/wbs/subscribed" | "/wbs/unsubscribed" | "/wbs/list/end" => true,
+        "/wbs/version" | "/wbs/control" => !m.args.is_empty(),
+        "/wbs/list" => m.args.len() > 1,
+        "/wbs/info" => m.args.len() > 1,
+        _ => false,
+    }
+}
+
 fn service(peer: &Peer, m: &Message) -> Done {
     let one = |r: Message, did: &str| Done { replies: vec![r], did: did.into() };
+    if is_answer(m) {
+        return Done { replies: Vec::new(), did: "an answer: not answered".into() };
+    }
     match m.addr.as_str() {
         "/wbs/ping" => one(Message::new("/wbs/pong", m.args.clone()), "pong"),
         "/wbs/version" => one(Message::new("/wbs/version", vec![Arg::Str(PROTOCOL.into()), Arg::Str(env!("CARGO_PKG_VERSION").into())]), "version"),
@@ -322,7 +342,7 @@ fn service(peer: &Peer, m: &Message) -> Done {
         "/wbs/info" => {
             let Some(a) = text_arg(m, 0) else { return one(err(&m.addr, "/wbs/info <address>"), "refused") };
             let a = if a.starts_with('/') { a } else { format!("/{a}") };
-            let Some(e) = a.strip_prefix('/').and_then(params::find) else { return one(err(&a, "no such address"), "no such address") };
+            let Some(e) = a.strip_prefix('/').and_then(params::find_served) else { return one(err(&a, "no such address"), "no such address") };
             let p = &e.param;
             let mut args = vec![Arg::Str(a.clone()), Arg::Str(p.label.clone()), Arg::Str(p.kind.name().into()), Arg::Str(access(p).into()), Arg::Str(tag(p).to_string())];
             match &p.kind {
@@ -347,7 +367,8 @@ fn service(peer: &Peer, m: &Message) -> Done {
             crate::subs::remove(peer);
             one(Message::new("/wbs/unsubscribed", vec![]), "unsubscribed")
         }
-        _ => one(err(&m.addr, "the service's methods: /wbs/ping version control list info subscribe unsubscribe"), "no such method"),
+        // No error back: the other side may be a service too, and errors would go back and forth.
+        _ => Done { replies: Vec::new(), did: "no such method (not answered)".into() },
     }
 }
 
@@ -396,7 +417,7 @@ pub fn oscquery(path: &str, attr: &str) -> (u16, Value) {
         return (200, host_info());
     }
     params::want();
-    if let Some(e) = path.strip_prefix('/').filter(|p| !p.is_empty()).and_then(params::find) {
+    if let Some(e) = path.strip_prefix('/').filter(|p| !p.is_empty()).and_then(params::find_served) {
         let n = method_node(&e);
         return if attr.is_empty() { (200, n) } else { n.get(attr).map(|v| (200, json!({attr: v}))).unwrap_or((204, Value::Null)) };
     }
@@ -404,7 +425,7 @@ pub fn oscquery(path: &str, attr: &str) -> (u16, Value) {
     let prefix = if path == "/" { "/".to_string() } else { format!("{path}/") };
     let mut root = json!({"FULL_PATH": path, "ACCESS": 0, "CONTENTS": {}});
     let mut any = false;
-    for e in params::all() {
+    for e in params::served() {
         let a = address(&e.param);
         let Some(rest) = a.strip_prefix(&prefix) else { continue };
         any = true;
