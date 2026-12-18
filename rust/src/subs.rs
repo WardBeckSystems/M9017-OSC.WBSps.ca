@@ -163,8 +163,11 @@ fn pump() {
                 crate::event(format!("{} subscription(s) ran out (no /wbs/subscribe within {LEASE} s)", before - count()));
             }
         }
+        // The revision is taken BEFORE the count: a subscriber added after the count, whose first change came before
+        // this line, would else be skipped (the subscriber never heard it; Tap release gate 26.12.19).
+        let idle_rev = params::since(u64::MAX).0;
         if count() == 0 {
-            rev = params::since(u64::MAX).0;
+            rev = idle_rev;
             continue;
         }
         params::want();
