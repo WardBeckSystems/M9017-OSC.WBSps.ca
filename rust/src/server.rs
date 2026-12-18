@@ -16,12 +16,13 @@ use crate::osc::{self, Message, Packet, SlipReader};
 use crate::tree::{self, Peer};
 use crate::{lock, subs};
 use std::collections::{BinaryHeap, HashMap};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use wbs_common::guard::{self, Verdict};
+use wbs_common::request::{self, HeadError};
 
 /// The biggest packet taken (bytes).
 pub const MAX_PACKET: usize = 65_507;
@@ -343,11 +344,10 @@ fn reason(s: u16) -> &'static str {
     }
 }
 
+/// The guard's answer for one request: the Host is checked with or without an Origin (Tap #72). `local` is the address
+/// the caller reached.
 fn verdict(method: &str, origin: Option<&str>, host: Option<&str>, local: &str) -> Verdict {
-    if origin.is_none() {
-        return Verdict::Allow(guard::cors_headers(None));
-    }
-    guard::check(method, origin, host, &guard::Policy { bind: local.to_string(), ..guard::policy().clone() })
+    guard::check_at(method, origin, host, local)
 }
 
 fn write(s: &mut TcpStream, cors: &[(String, String)], status: u16, ctype: &str, body: &str, head_only: bool, keep: bool) -> bool {
@@ -362,59 +362,21 @@ fn write(s: &mut TcpStream, cors: &[(String, String)], status: u16, ctype: &str,
     s.write_all(head.as_bytes()).and_then(|_| if head_only { Ok(()) } else { s.write_all(body.as_bytes()) }).and_then(|_| s.flush()).is_ok()
 }
 
-/// "%2F" and "+" in a path, decoded.
-fn unescape(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 fn http(s: TcpStream, far: &SocketAddr, local: &str) {
     let _ = s.set_read_timeout(Some(Duration::from_secs(30)));
     let Ok(mut w) = s.try_clone() else { return };
     let mut r = BufReader::new(s);
     loop {
-        let mut line = String::new();
-        if r.read_line(&mut line).unwrap_or(0) == 0 {
-            return;
-        }
-        let mut it = line.split_whitespace();
-        let (method, target) = (it.next().unwrap_or("").to_string(), it.next().unwrap_or("/").to_string());
-        let http10 = line.contains("HTTP/1.0");
-        let (mut origin, mut host, mut keep, mut len) = (None, None, !http10, 0usize);
-        loop {
-            let mut h = String::new();
-            if r.read_line(&mut h).unwrap_or(0) == 0 {
-                return;
-            }
-            let h = h.trim_end();
-            if h.is_empty() {
-                break;
-            }
-            if let Some((k, v)) = h.split_once(':') {
-                match k.trim().to_ascii_lowercase().as_str() {
-                    "origin" => origin = Some(v.trim().to_string()),
-                    "host" => host = Some(v.trim().to_string()),
-                    "content-length" => len = v.trim().parse().unwrap_or(0),
-                    "connection" => keep = !v.trim().eq_ignore_ascii_case("close") && (!http10 || v.trim().eq_ignore_ascii_case("keep-alive")),
-                    _ => {}
-                }
-            }
-        }
+        // the head, at most 64 KiB (Tap #76)
+        let head = match request::read_head(&mut r) {
+            Ok(h) => h,
+            Err(HeadError::TooLarge) => return request::refuse_too_large(&mut w),
+            Err(HeadError::Closed) => return,
+        };
+        let (method, target) = (head.method.clone(), head.target.clone());
+        let (origin, host, keep, len) = (head.header("origin"), head.header("host"), head.keep_alive(), head.content_length());
         let _ = std::io::copy(&mut r.by_ref().take(len.min(1 << 20) as u64), &mut std::io::sink());
-        let cors = match verdict(&method, origin.as_deref(), host.as_deref(), local) {
+        let cors = match verdict(&method, origin, host, local) {
             Verdict::Allow(h) => h,
             Verdict::Preflight => {
                 write(&mut w, &[], 204, "text/plain", "", false, false);
@@ -429,7 +391,7 @@ fn http(s: TcpStream, far: &SocketAddr, local: &str) {
         let ok = match method.as_str() {
             "GET" | "HEAD" => {
                 let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
-                let path = unescape(path);
+                let path = wbs_common::pct_decode(path);
                 let attr = query.split('&').next().unwrap_or("").split('=').next().unwrap_or("").to_ascii_uppercase();
                 let (status, v) = tree::oscquery(if path.is_empty() { "/" } else { &path }, &attr);
                 let body = if status == 204 { String::new() } else { v.to_string() };

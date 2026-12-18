@@ -34,8 +34,9 @@ pub use plugin::plug;
 
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use tree::Peer;
+use wbs_common::bind::Binding;
 use wbs_common::now_f64;
 
 /// The monitor keeps this many rows, and none older than five minutes (the analysers' rule).
@@ -142,43 +143,40 @@ pub(crate) fn log_out(peer: &Peer, first: &osc::Message, n: u64) {
     row(&mut st, "out", peer, &first.addr, &osc::args_text(&first.args), &more);
 }
 
-static SERVING: OnceLock<Option<(u16, bool)>> = OnceLock::new();
+/// The port, bound at the start or tried again each 30 s while taken (Tap #74).
+static SERVING: OnceLock<Arc<Binding>> = OnceLock::new();
 
 /// (port, this machine only) while served.
 pub fn serving() -> Option<(u16, bool)> {
-    SERVING.get().copied().flatten()
+    SERVING.get().and_then(|b| b.served())
+}
+
+/// True while the port is taken by another program (the face says PORT TAKEN).
+pub fn port_taken() -> bool {
+    SERVING.get().is_some_and(|b| b.port_taken())
 }
 
 static ANNOUNCED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// Binds UDP and TCP on the port and serves each on a thread. The plugin calls it once, when the Tap starts.
+/// Binds UDP and TCP on the port and serves each on a thread. The plugin calls it once, when the Tap starts. A port
+/// taken now is tried again each 30 s (Tap #74).
 pub fn start() {
-    let p = port();
-    let local = quiet();
+    let _ = SERVING.set(listen(port(), quiet(), wbs_common::bind::RETRY));
+}
+
+/// Binds UDP and TCP on `p` (both, or neither: a half-bound port is tried again), each `every` until free, and serves
+/// them. Why: start() and the test of a taken port.
+pub(crate) fn listen(p: u16, local: bool, every: std::time::Duration) -> Arc<Binding> {
     let ip = if local { "127.0.0.1" } else { "0.0.0.0" };
-    let udp = std::net::UdpSocket::bind((ip, p));
-    let tcp = std::net::TcpListener::bind((ip, p));
-    let served = match (udp, tcp) {
-        (Ok(u), t) => {
-            std::thread::Builder::new().name("osc-udp".into()).spawn(move || server::serve_udp(u)).ok();
-            match t {
-                Ok(t) => {
-                    std::thread::Builder::new().name("osc-tcp".into()).spawn(move || server::serve_tcp(t)).ok();
-                }
-                Err(e) => wbs_log::warn("OSC", &format!("TCP :{p} off: {e}")),
-            }
-            wbs_log::info("OSC", &format!("OSC on UDP and TCP {}:{p}", if local { "127.0.0.1" } else { "every interface" }));
-            Some((p, local))
+    let bind = move || -> std::io::Result<_> { Ok((std::net::UdpSocket::bind((ip, p))?, std::net::TcpListener::bind((ip, p))?)) };
+    wbs_common::bind::keep_bound_every(every, "OSC", "OSC", p, local, bind, move |(u, t)| {
+        std::thread::Builder::new().name("osc-udp".into()).spawn(move || server::serve_udp(u)).ok();
+        std::thread::Builder::new().name("osc-tcp".into()).spawn(move || server::serve_tcp(t)).ok();
+        wbs_log::info("OSC", &format!("OSC on UDP and TCP {}:{p}", if local { "127.0.0.1" } else { "every interface" }));
+        if !local {
+            announce(p);
         }
-        (Err(e), _) => {
-            wbs_log::warn("OSC", &format!("OSC off: :{p}: {e}"));
-            None
-        }
-    };
-    let _ = SERVING.set(served);
-    if served.is_some_and(|(_, local)| !local) {
-        announce(p);
-    }
+    })
 }
 
 /// Announces the server on Bonjour: `_osc._udp` (OSC) and `_oscjson._tcp` (OSCQuery).
@@ -214,7 +212,7 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
         kind: "osc-server".into(),
         on: serving().is_some(),
         endpoints: vec!["/api/osc#control".into(), "/api/osc/monitor".into()],
-        extra: json!({"port": serving().map(|s| s.0).unwrap_or_else(port), "local_only": serving().map(|s| s.1), "control": control,
+        extra: json!({"port": serving().map(|s| s.0).unwrap_or_else(port), "local_only": serving().map(|s| s.1), "port_taken": port_taken(), "control": control,
                       "in": i, "out": o, "subscribers": subs::count()}),
         ..Default::default()
     }]
@@ -228,6 +226,7 @@ pub fn status() -> Value {
     json!({
         "port": serving().map(|s| s.0).unwrap_or_else(port),
         "serving": serving().is_some(),
+        "port_taken": port_taken(),
         "local_only": serving().map(|s| s.1),
         "control": st.control,
         "protocol": tree::PROTOCOL,

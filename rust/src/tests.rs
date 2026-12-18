@@ -491,3 +491,67 @@ fn the_face_tries_and_sends() {
     assert!(m["rows"].as_array().unwrap().iter().any(|r| r["addr"] == "/1/fader1" && r["dir"] == "out"));
     assert!(post(json!({"send": {"host": "127.0.0.1", "port": 0, "address": "/x"}}).as_object().unwrap()).is_err());
 }
+
+// ── The port (Tap #72, #74, #76) ────────────────────────────────────────────────────────────────────────────────────
+
+/// Sends raw bytes to the OSC port and gives the whole answer (until the server closes).
+fn raw(req: &[u8]) -> String {
+    let mut s = tcp();
+    let _ = s.write_all(req);
+    let mut out = Vec::new();
+    let _ = s.read_to_end(&mut out);
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// DNS rebinding: a hostile Host gets 403 without an Origin too; the machine's own address still reads (#72).
+#[test]
+fn a_rebound_host_is_refused() {
+    setup();
+    let a = raw(b"GET / HTTP/1.1\r\nHost: rebound.example\r\nConnection: close\r\n\r\n");
+    assert!(a.starts_with("HTTP/1.1 403"), "{a}");
+    let a = raw(format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n", port()).as_bytes());
+    assert!(a.starts_with("HTTP/1.1 200") && a.contains("\"CONTENTS\""), "{a}");
+}
+
+/// A split UTF-8 escape is a 404, not a panic; a 1 MiB header line is refused with 431 (#76).
+#[test]
+fn bad_requests_do_not_hurt() {
+    setup();
+    let a = raw("GET /%aé HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n".as_bytes());
+    assert!(a.starts_with("HTTP/1.1 404"), "{a}");
+    let mut big = b"GET / HTTP/1.1\r\nX-Big: ".to_vec();
+    big.extend(std::iter::repeat_n(b'a', 1 << 20));
+    let a = raw(&big);
+    assert!(a.is_empty() || a.starts_with("HTTP/1.1 431"), "{a}");
+    // the port still serves
+    let a = raw(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+    assert!(a.starts_with("HTTP/1.1 200"), "{a}");
+}
+
+/// A port taken at the start serves soon after it is freed (#74).
+#[test]
+fn a_taken_port_serves_when_freed() {
+    setup();
+    let held = (0..50)
+        .find_map(|_| {
+            let t = std::net::TcpListener::bind("127.0.0.1:0").ok()?;
+            let p = t.local_addr().ok()?.port();
+            UdpSocket::bind(("127.0.0.1", p)).ok().map(|_| t)
+        })
+        .unwrap();
+    let p = held.local_addr().unwrap().port();
+    let b = listen(p, true, Duration::from_millis(50));
+    assert!(!b.serving() && b.port_taken());
+    drop(held);
+    let t = std::time::Instant::now();
+    while !b.serving() && t.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(b.served(), Some((p, true)));
+    let mut s = TcpStream::connect(("127.0.0.1", p)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    write!(s, "GET / HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nConnection: close\r\n\r\n").unwrap();
+    let mut a = String::new();
+    s.read_to_string(&mut a).unwrap();
+    assert!(a.starts_with("HTTP/1.1 200"), "{a}");
+}
