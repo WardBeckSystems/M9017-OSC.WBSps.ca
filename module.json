@@ -32,7 +32,7 @@
         "TYPE an address, such as /faders/1/level.",
         "PUSH TRY to read it.",
         "PUSH CONTROL on the OSC SERVER.",
-        "TYPE a VALUE, then PUSH TRY.",
+        "TYPE a VALUE. PUSH TRY.",
         "TYPE HOST and PORT of a device.",
         "PUSH SEND.",
         "WATCH OUT count up."
