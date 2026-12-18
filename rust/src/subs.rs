@@ -120,10 +120,15 @@ pub fn json() -> serde_json::Value {
     )
 }
 
+/// Starts the thread on the first subscription. The revision it starts from is taken here, in the subscriber's
+/// thread, before /wbs/subscribed is answered. Why: taken in the new thread, it could come after a change that the
+/// subscriber made or waited for once it heard /wbs/subscribed, and that change was never sent (flaky
+/// a_subscriber_follows_the_changes, 1 run in 5; 5 in 5 with the thread's start held back 30 ms).
 fn start_pump() {
     static ON: OnceLock<()> = OnceLock::new();
     ON.get_or_init(|| {
-        std::thread::Builder::new().name("osc-subs".into()).spawn(pump).ok();
+        let rev = params::since(u64::MAX).0;
+        std::thread::Builder::new().name("osc-subs".into()).spawn(move || pump(rev)).ok();
     });
 }
 
@@ -149,8 +154,7 @@ pub fn bundles(msgs: Vec<Message>) -> Vec<Vec<u8>> {
     out
 }
 
-fn pump() {
-    let mut rev = params::since(u64::MAX).0;
+fn pump(mut rev: u64) {
     loop {
         std::thread::sleep(TICK);
         {
