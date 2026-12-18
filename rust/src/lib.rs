@@ -161,7 +161,8 @@ static ANNOUNCED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Binds UDP and TCP on the port and serves each on a thread. The plugin calls it once, when the Tap starts. A port
 /// taken now is tried again each 30 s (Tap #74).
 pub fn start() {
-    let _ = SERVING.set(listen(port(), quiet(), wbs_common::bind::RETRY));
+    // every interface only where the profile's firewall opens :9017 (linux/tap-ports.tsv, Tap #83)
+    let _ = SERVING.set(listen(port(), !wbs_common::profile::lan("osc", Some("WBS_OSC_LIVE")), wbs_common::bind::RETRY));
 }
 
 /// Binds UDP and TCP on `p` (both, or neither: a half-bound port is tried again), each `every` until free, and serves
