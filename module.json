@@ -29,10 +29,10 @@
       "engine": { "plugin": "osc", "device": "server" },
       "io": { "in": "data", "out": "data" },
       "guide": [
-        "TYPE an address, such as /faders/1/level.",
-        "PUSH TRY to read it.",
         "PUSH CONTROL on the OSC SERVER.",
-        "TYPE a VALUE. PUSH TRY.",
+        "TYPE an address, such as /faders/1/level.",
+        "TYPE a VALUE.",
+        "PUSH TRY to set it.",
         "TYPE HOST and PORT of a device.",
         "PUSH SEND.",
         "WATCH OUT count up."
@@ -50,7 +50,7 @@
       "engine": { "plugin": "osc", "device": "server" },
       "io": { "in": "data", "out": "none" },
       "guide": [
-        "SET your own client to send here.",
+        "SET your client to the OSC SERVER PORT.",
         "WATCH a new IN line.",
         "WATCH the OUT line with the answer.",
         "PUSH PAUSE to hold the lines.",

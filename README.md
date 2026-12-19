@@ -30,17 +30,17 @@ Open the XTM at [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Au
 
 **M9017 OSC Try and Send**
 
-1. TYPE an address, such as /faders/1/level.
-2. PUSH TRY to read it.
-3. PUSH CONTROL on the OSC SERVER.
-4. TYPE a VALUE, then PUSH TRY.
+1. PUSH CONTROL on the OSC SERVER.
+2. TYPE an address, such as /faders/1/level.
+3. TYPE a VALUE.
+4. PUSH TRY to set it.
 5. TYPE HOST and PORT of a device.
 6. PUSH SEND.
 7. WATCH OUT count up.
 
 **M9017 OSC Monitor**
 
-1. SET your own client to send here.
+1. SET your client to the OSC SERVER PORT.
 2. WATCH a new IN line.
 3. WATCH the OUT line with the answer.
 4. PUSH PAUSE to hold the lines.
@@ -73,7 +73,7 @@ M9017: in: data only, no audio; out: nothing.
 Crate [`wbs-osc`](https://github.com/WardBeckSystems/M9017-OSC.WBSps.ca/tree/main/rust/src)
 
 <details>
-<summary>81 public items</summary>
+<summary>84 public items</summary>
 
 | Public item | What it does |
 |---|---|
@@ -113,6 +113,7 @@ Crate [`wbs-osc`](https://github.com/WardBeckSystems/M9017-OSC.WBSps.ca/tree/mai
 | `fn tcp_count() -> usize` (`server`) | How many TCP connections are open. |
 | `fn send(peer: &Peer, to: Option<SocketAddr>, bytes: &[u8])` (`server`) | Sends one packet's bytes to `peer` (UDP: at `to`, else at its own address; TCP: on its connection, framed). |
 | `fn send_to(to: SocketAddr, m: &Message) -> Result<usize, String>` (`server`) | Sends a message from the Tap's OSC port to any OSC device (the face's SEND): (bytes sent). |
+| `fn send_alone(to: SocketAddr, m: &Message) -> Result<(usize, Vec<Message>), String>` (`server`) | Sends `m` to `to` from a socket of its own (not the OSC port), and gives what comes back within 300 ms. |
 | `fn packet(peer: &Peer, bytes: &[u8])` (`server`) | One packet taken in: decoded, dispatched now or kept for its time, its answers sent back. |
 | `fn run(peer: &Peer, p: Packet, depth: usize)` (`server`) | Runs a packet: a message at once, a bundle now or at its time (`depth`: inside how many bundles). |
 | `fn waiting() -> usize` (`server`) | How many bundles wait for their time. |
@@ -142,6 +143,7 @@ Crate [`wbs-osc`](https://github.com/WardBeckSystems/M9017-OSC.WBSps.ca/tree/mai
 | `fn arg_value(p: &Param, a: &Arg) -> Result<Value, String>` (`tree`) | An argument as the value of a parameter (its kind's JSON), or why it cannot be. |
 | `struct Done` (`tree`) | What one message did, for the monitor: the answers to send back, and a word of what happened. |
 | `fn dispatch(peer: &Peer, m: &Message) -> Done` (`tree`) | One message, dispatched: the parameters it reads, sets or fires, or a service method. |
+| `fn is_answer(m: &Message) -> bool` (`tree`) | Tells if `m` is an answer of another OSC service (its pong, error, version, list or info reply), not a question. |
 | `fn oscquery(path: &str, attr: &str) -> (u16, Value)` (`tree`) | The OSCQuery answer for `path` (and an attribute query, "VALUE", "RANGE" …): (status, JSON). |
 | `fn host_info() -> Value` (`tree`) | OSCQuery's HOST_INFO: the name, the OSC port and transports, the attributes this server gives. |
 | `const SERVICE_UDP: &str = "_osc._udp.local."` | The Bonjour services. |
@@ -152,6 +154,7 @@ Crate [`wbs-osc`](https://github.com/WardBeckSystems/M9017-OSC.WBSps.ca/tree/mai
 | `fn control() -> bool` | CONTROL: sets and fires work only while it is on. |
 | `fn set_control(on: bool)` | Turns CONTROL on or off, and keeps it in osc.json. |
 | `fn serving() -> Option<(u16, bool)>` | (port, this machine only) while served. |
+| `fn port_taken() -> bool` | True while the port is taken by another program (the face says PORT TAKEN). |
 | `fn start()` | Binds UDP and TCP on the port and serves each on a thread. |
 | `fn devices() -> Vec<wbs_plugin::Device>` | Its device for GET /api/plugins: the server. |
 | `fn status() -> Value` | GET /api/osc |
