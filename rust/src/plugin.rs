@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! OSC plugs in /api/osc (the face's) and /api/osc/monitor (every message in and out), and starts its server on :9017.
+//! OSC (Open Sound Control) plugs in /api/osc (the face's) and /api/osc/monitor (every message in and out), and starts its server on :9017.
 
 use wbs_plugin::reply::loads_obj;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
@@ -26,8 +26,8 @@ impl Plugin for Osc {
     }
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/osc" => Some(loads_obj(body).and_then(|d| crate::post(&d)).map(|v| json_reply(&v))),
-            "/api/osc/monitor" => Some(loads_obj(body).and_then(|d| crate::post_monitor(&d)).map(|v| json_reply(&v))),
+            "/api/osc" => Some(loads_obj(body).and_then(|request| crate::post(&request)).map(|answer| json_reply(&answer))),
+            "/api/osc/monitor" => Some(loads_obj(body).and_then(|request| crate::post_monitor(&request)).map(|answer| json_reply(&answer))),
             _ => None,
         }
     }

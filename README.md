@@ -78,74 +78,74 @@ Crate [`wbs-osc`](https://github.com/WardBeckSystems/M9017-OSC.WBSps.ca/tree/mai
 | Public item | What it does |
 |---|---|
 | `const IMMEDIATELY: u64 = 1` (`osc`) | The time tag that means "at once" (63 zero bits, then a one). |
-| `const NTP_UNIX: u64 = 2_208_988_800` (`osc`) | Seconds from 1900-01-01 (NTP, the time tag's epoch) to 1970-01-01 (Unix). |
-| `enum Arg` (`osc`) | One argument of a message. |
+| `const NTP_UNIX: u64 = 2_208_988_800` (`osc`) | Seconds from 1900-01-01 (NTP (Network Time Protocol), the time tag's epoch) to 1970-01-01 (Unix). |
+| `enum Argument` (`osc`) | One argument of a message. |
 | `struct Message` (`osc`) | A message: an address (pattern) and its arguments. |
 | `struct Bundle` (`osc`) | A bundle: a time tag and its elements, in order. |
 | `enum Packet` (`osc`) | What one datagram (or one framed piece of a stream) holds. |
-| `fn new(addr: impl Into<String>, args: Vec<Arg>) -> Message` (`osc`, `Message`) | A message to `addr` with `args`. |
+| `fn new(address: impl Into<String>, arguments: Vec<Argument>) -> Message` (`osc`, `Message`) | A message to `address` with `arguments`. |
 | `fn encode(&self) -> Vec<u8>` (`osc`, `Message`) | The message's bytes. |
 | `fn tags(&self) -> String` (`osc`, `Message`) | The type tag string (",fi"). |
 | `fn encode(&self) -> Vec<u8>` (`osc`, `Packet`) | The packet's bytes. |
-| `fn decode(b: &[u8]) -> Result<Packet, String>` (`osc`, `Packet`) | Reads one packet: the whole of `b` (a datagram, or one packet cut from a stream). |
+| `fn decode(bytes: &[u8]) -> Result<Packet, String>` (`osc`, `Packet`) | Reads one packet: the whole of `bytes` (a datagram, or one packet cut from a stream). |
 | `fn now_tag() -> u64` (`osc`) | Now as a time tag (seconds since 1900 . fraction). |
-| `fn tag_unix(t: u64) -> f64` (`osc`) | A time tag as seconds since 1970 (Unix), fraction kept. |
-| `fn slip_frame(p: &[u8]) -> Vec<u8>` (`osc`) | One packet framed with SLIP, as OSC 1.1 sends it on a stream: END, the escaped bytes, END. |
-| `fn size_frame(p: &[u8]) -> Vec<u8>` (`osc`) | One packet framed as OSC 1.0 sends it on a stream: its size (int32), then the packet. |
+| `fn tag_unix(time_tag: u64) -> f64` (`osc`) | A time tag as seconds since 1970 (Unix), fraction kept. |
+| `fn slip_frame(packet: &[u8]) -> Vec<u8>` (`osc`) | One packet framed with SLIP, as OSC 1.1 sends it on a stream: END, the escaped bytes, END. |
+| `fn size_frame(packet: &[u8]) -> Vec<u8>` (`osc`) | One packet framed as OSC 1.0 sends it on a stream: its size (int32), then the packet. |
 | `struct SlipReader` (`osc`) | Cuts SLIP-framed packets from a stream, bytes as they come. |
-| `fn new(max: usize) -> SlipReader` (`osc`, `SlipReader`) | A reader that keeps packets up to `max` bytes. |
+| `fn new(maximum: usize) -> SlipReader` (`osc`, `SlipReader`) | A reader that keeps packets up to `maximum` bytes. |
 | `fn feed(&mut self, bytes: &[u8]) -> Vec<Result<Vec<u8>, String>>` (`osc`, `SlipReader`) | Feeds bytes; gives each packet that they end (an empty frame, END END, is no packet). |
 | `fn is_literal(pattern: &str) -> bool` (`osc`) | True when `pattern` has none of the pattern characters (? * [ ] { }) and no `//`: it names one address. |
-| `fn matches(pattern: &str, addr: &str) -> bool` (`osc`) | Tells if the address pattern `pattern` matches the address `addr` (both start with '/'). |
-| `fn part(p: &[u8], s: &[u8]) -> bool` (`osc`) | One part of a pattern against one part of an address. |
-| `fn valid_name(n: &str) -> bool` (`osc`) | A name that a container or method may have: printable ASCII but none of ' ' # * , / ? [ ] { } (OSC 1.0). |
-| `fn arg_text(a: &Arg) -> String` (`osc`) | An argument as short text for the monitor ("440", "\"hello\"", "T", "blob 12 bytes"). |
-| `fn args_text(args: &[Arg]) -> String` (`osc`) | The arguments as one line of text. |
-| `fn arg_json(a: &Arg) -> serde_json::Value` (`osc`) | An argument as JSON (numbers as numbers, T/F as booleans, N as null, strings as text, the rest as text). |
-| `fn json_arg(v: &serde_json::Value) -> Arg` (`osc`) | JSON as an argument: a whole number → i (h when it does not fit), any other number → f, true/false → T/F, null → N, text → s, an array → [ ]. |
+| `fn matches(pattern: &str, address: &str) -> bool` (`osc`) | Tells if the address pattern `pattern` matches the address `address` (both start with '/'). |
+| `fn part(pattern: &[u8], text: &[u8]) -> bool` (`osc`) | One part of a pattern against one part of an address. |
+| `fn valid_name(name: &str) -> bool` (`osc`) | A name that a container or method may have: printable ASCII but none of ' ' # * , / ? [ ] { } (OSC 1.0). |
+| `fn argument_text(argument: &Argument) -> String` (`osc`) | An argument as short text for the monitor ("440", "\"hello\"", "T", "blob 12 bytes"). |
+| `fn arguments_text(arguments: &[Argument]) -> String` (`osc`) | The arguments as one line of text. |
+| `fn argument_json(argument: &Argument) -> serde_json::Value` (`osc`) | An argument as JSON (JavaScript Object Notation): numbers as numbers, T/F as booleans, N as null, strings as text, the rest as text. |
+| `fn json_argument(value: &serde_json::Value) -> Argument` (`osc`) | JSON as an argument: a whole number → i (h when it does not fit), any other number → f, true/false → T/F, null → N, text → s, an array → [ ]. |
 | `fn plug()` | Plug OSC into the host. |
-| `const MAX_PACKET: usize = 65_507` (`server`) | The biggest packet taken (bytes). |
-| `const SCHEDULE_MAX: usize = 256` (`server`) | Most bundles waiting for their time. |
+| `const MAXIMUM_PACKET: usize = 65_507` (`server`) | The biggest packet taken (bytes). |
+| `const SCHEDULE_MAXIMUM: usize = 256` (`server`) | Most bundles waiting for their time. |
 | `enum Framing` (`server`) | How a TCP connection frames its packets. |
 | `static PACKETS: AtomicU64 = AtomicU64::new(0)` (`server`) | Packets in, bad packets, answers dropped by the rate limit. |
 | `static BAD: AtomicU64 = AtomicU64::new(0)` (`server`) | – |
 | `static LIMITED: AtomicU64 = AtomicU64::new(0)` (`server`) | – |
 | `fn tcp_count() -> usize` (`server`) | How many TCP connections are open. |
 | `fn send(peer: &Peer, to: Option<SocketAddr>, bytes: &[u8])` (`server`) | Sends one packet's bytes to `peer` (UDP: at `to`, else at its own address; TCP: on its connection, framed). |
-| `fn send_to(to: SocketAddr, m: &Message) -> Result<usize, String>` (`server`) | Sends a message from the Tap's OSC port to any OSC device (the face's SEND): (bytes sent). |
-| `fn send_alone(to: SocketAddr, m: &Message) -> Result<(usize, Vec<Message>), String>` (`server`) | Sends `m` to `to` from a socket of its own (not the OSC port), and gives what comes back within 300 ms. |
+| `fn send_to(to: SocketAddr, message: &Message) -> Result<usize, String>` (`server`) | Sends a message from the Tap's OSC port to any OSC device (the face's SEND): (bytes sent). |
+| `fn send_alone(to: SocketAddr, message: &Message) -> Result<(usize, Vec<Message>), String>` (`server`) | Sends `message` to `to` from a socket of its own (not the OSC port), and gives what comes back within 300 milliseconds. |
 | `fn packet(peer: &Peer, bytes: &[u8])` (`server`) | One packet taken in: decoded, dispatched now or kept for its time, its answers sent back. |
-| `fn run(peer: &Peer, p: Packet, depth: usize)` (`server`) | Runs a packet: a message at once, a bundle now or at its time (`depth`: inside how many bundles). |
+| `fn run(peer: &Peer, packet: Packet, depth: usize)` (`server`) | Runs a packet: a message at once, a bundle now or at its time (`depth`: inside how many bundles). |
 | `fn waiting() -> usize` (`server`) | How many bundles wait for their time. |
-| `fn serve_udp(s: UdpSocket)` (`server`) | Serves UDP on `s` forever. |
-| `fn serve_tcp(l: TcpListener)` (`server`) | Serves TCP on `l` forever: a thread a connection. |
-| `const LEASE: u64 = 60` (`subs`) | How long a UDP subscription lasts without a renewal (s). |
-| `const MAX: usize = 16` (`subs`) | Most subscribers. |
-| `struct Sub` (`subs`) | One subscriber. |
+| `fn serve_udp(socket: UdpSocket)` (`server`) | Serves UDP on `socket` forever. |
+| `fn serve_tcp(listener: TcpListener)` (`server`) | Serves TCP on `listener` forever: a thread a connection. |
+| `const LEASE: u64 = 60` (`subs`) | How long a UDP subscription lasts without a renewal (seconds). |
+| `const MAXIMUM: usize = 16` (`subs`) | Most subscribers. |
+| `struct Subscriber` (`subs`) | One subscriber. |
 | `fn add(peer: &Peer, pattern: &str, port: Option<u16>) -> Result<u64, String>` (`subs`) | Adds (or renews) the subscription of `peer`: its lease in seconds (0: while connected). |
 | `fn remove(peer: &Peer) -> bool` (`subs`) | Ends the subscription of `peer` (a UDP one: also by its address). |
-| `fn drop_at(i: usize) -> Option<String>` (`subs`) | Drops subscriber number `i` (the face's DROP). |
-| `fn closed(id: u64)` (`subs`) | Ends every subscription of TCP connection `id` (it closed). |
+| `fn drop_at(subscriber_index: usize) -> Option<String>` (`subs`) | Drops subscriber number `subscriber_index` (the face's DROP). |
+| `fn closed(identifier: u64)` (`subs`) | Ends every subscription of TCP connection `identifier` (it closed). |
 | `fn count() -> usize` (`subs`) | How many are subscribed. |
 | `fn json() -> serde_json::Value` (`subs`) | The subscribers for GET /api/osc. |
-| `fn bundles(msgs: Vec<Message>) -> Vec<Vec<u8>>` (`subs`) | Packs messages into bundles of at most BUNDLE bytes each (a message bigger than that goes alone). |
+| `fn bundles(messages: Vec<Message>) -> Vec<Vec<u8>>` (`subs`) | Packs messages into bundles of at most BUNDLE bytes each (a message bigger than that goes alone). |
 | `const PROTOCOL: &str = "WBS OSC 1.0"` (`tree`) | This protocol's name and version (/wbs/version). |
-| `const MATCH_MAX: usize = 512` (`tree`) | Most parameters one message may set or read. |
+| `const MATCH_MAXIMUM: usize = 512` (`tree`) | Most parameters one message may set or read. |
 | `const SERVICE: &str = "/wbs/"` (`tree`) | The service's container. |
 | `enum Peer` (`tree`) | Who sent a message, for the subscriptions and the log. |
 | `fn text(&self) -> String` (`tree`, `Peer`) | The address as text ("10.0.0.5:8000", "XTM"). |
-| `fn address(p: &Param) -> String` (`tree`) | A parameter's OSC address. |
+| `fn address(parameter: &Param) -> String` (`tree`) | A parameter's OSC address. |
 | `fn matching(pattern: &str) -> Vec<Entry>` (`tree`) | Each parameter that `pattern` matches (a literal address: that one alone, quickly). |
 | `fn modules() -> Vec<String>` (`tree`) | The modules: the first part of every path, in the registry's order. |
-| `fn tag(p: &Param) -> char` (`tree`) | The OSC type tag a parameter's value travels as. |
-| `fn value_arg(p: &Param, v: &Value) -> Arg` (`tree`) | A value as an argument, by its parameter's kind. |
-| `fn truthy(a: &Arg) -> bool` (`tree`) | Is an argument "pressed": 1, 1.0, T, I, a non-empty word that is not off/false/0. |
-| `fn arg_value(p: &Param, a: &Arg) -> Result<Value, String>` (`tree`) | An argument as the value of a parameter (its kind's JSON), or why it cannot be. |
+| `fn tag(parameter: &Param) -> char` (`tree`) | The OSC type tag a parameter's value travels as. |
+| `fn value_argument(parameter: &Param, value: &Value) -> Argument` (`tree`) | A value as an argument, by its parameter's kind. |
+| `fn truthy(argument: &Argument) -> bool` (`tree`) | Is an argument "pressed": 1, 1.0, T, I, a non-empty word that is not off/false/0. |
+| `fn argument_value(parameter: &Param, argument: &Argument) -> Result<Value, String>` (`tree`) | An argument as the value of a parameter (its kind's JSON (JavaScript Object Notation)), or why it cannot be. |
 | `struct Done` (`tree`) | What one message did, for the monitor: the answers to send back, and a word of what happened. |
-| `fn dispatch(peer: &Peer, m: &Message) -> Done` (`tree`) | One message, dispatched: the parameters it reads, sets or fires, or a service method. |
-| `fn is_answer(m: &Message) -> bool` (`tree`) | Tells if `m` is an answer of another OSC service (its pong, error, version, list or info reply), not a question. |
-| `fn oscquery(path: &str, attr: &str) -> (u16, Value)` (`tree`) | The OSCQuery answer for `path` (and an attribute query, "VALUE", "RANGE" …): (status, JSON). |
-| `fn host_info() -> Value` (`tree`) | OSCQuery's HOST_INFO: the name, the OSC port and transports, the attributes this server gives. |
+| `fn dispatch(peer: &Peer, message: &Message) -> Done` (`tree`) | One message, dispatched: the parameters it reads, sets or fires, or a service method. |
+| `fn is_answer(message: &Message) -> bool` (`tree`) | Tells if `message` is an answer of another OSC service (its pong, error, version, list or information reply), not a question. |
+| `fn oscquery(path: &str, attribute: &str) -> (u16, Value)` (`tree`) | The OSCQuery answer for `path` (and an attribute query, "VALUE", "RANGE" …): (status, JSON). |
+| `fn host_information() -> Value` (`tree`) | OSCQuery's HOST_INFO: the name, the OSC port and transports, the attributes this server gives. |
 | `const SERVICE_UDP: &str = "_osc._udp.local."` | The Bonjour services. |
 | `const SERVICE_JSON: &str = "_oscjson._tcp.local."` | – |
 | `fn port() -> u16` | The port number (UDP and TCP): WBS_OSC_PORT, else 9017. |
@@ -159,8 +159,8 @@ Crate [`wbs-osc`](https://github.com/WardBeckSystems/M9017-OSC.WBSps.ca/tree/mai
 | `fn devices() -> Vec<wbs_plugin::Device>` | Its device for GET /api/plugins: the server. |
 | `fn status() -> Value` | GET /api/osc |
 | `fn monitor(query: &str) -> Value` | GET /api/osc/monitor?since=n |
-| `fn post_monitor(d: &Map<String, Value>) -> Result<Value, String>` | POST /api/osc/monitor |
-| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | POST /api/osc |
+| `fn post_monitor(request: &Map<String, Value>) -> Result<Value, String>` | POST /api/osc/monitor |
+| `fn post(request: &Map<String, Value>) -> Result<Value, String>` | POST /api/osc |
 
 </details>
 
@@ -188,20 +188,20 @@ wbs-osc = { path = "../../OSC.WBSps.ca/rust" }
 The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
 
 ```rust
-//! One OSC message made, framed for a stream and read back, with no Tap and no socket; then the address patterns.
+//! One OSC (Open Sound Control) message made, framed for a stream and read back, with no Tap and no socket; then the address patterns.
 
-use wbs_osc::osc::{self, Arg, Message, Packet, SlipReader};
+use wbs_osc::osc::{self, Argument, Message, Packet, SlipReader};
 
 fn main() {
     // A fader level as a control surface sends it: the address of the parameter, the value as a float32.
-    let m = Message::new("/faders/3/level", vec![Arg::Float(-6.5)]);
-    let bytes = m.encode();
+    let message = Message::new("/faders/3/level", vec![Argument::Float(-6.5)]);
+    let bytes = message.encode();
     assert_eq!(bytes.len(), 24); // "/faders/3/level\0" (16) ",f\0\0" (4) and the float (4)
 
-    // On TCP, OSC 1.1 frames it with SLIP; the reader cuts it out of the stream again.
+    // On TCP (Transmission Control Protocol), OSC 1.1 frames it with SLIP; the reader cuts it out of the stream again.
     let framed = osc::slip_frame(&bytes);
     let back = SlipReader::new(65_536).feed(&framed).remove(0).unwrap();
-    assert_eq!(Packet::decode(&back).unwrap(), Packet::Message(m));
+    assert_eq!(Packet::decode(&back).unwrap(), Packet::Message(message));
 
     // One pattern, many parameters: the Tap answers each that it matches.
     assert!(osc::matches("/faders/[1-4]/level", "/faders/3/level"));

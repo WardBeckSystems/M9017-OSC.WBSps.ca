@@ -1,16 +1,19 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! OSC: Open Sound Control as one more protocol of the Tap's tree (the XTM's CONTROL → OSC; user, 2026-12-17: "a
-//! module that wraps this sdk https://github.com/CNMAT/OpenSoundControl.org.git into a control like midi and ember and
-//! all the others. I would like OSC to be just another protocol of the tree").
+//! OSC (Open Sound Control) as one more protocol of the Tap's tree (the XTM's (Ward-Beck XTM console's) CONTROL → OSC;
+//! user, 2026-12-17: "a module that wraps this sdk https://github.com/CNMAT/OpenSoundControl.org.git into a control
+//! like midi and ember and all the others. I would like OSC to be just another protocol of the tree").
 //!
-//! The tree is the one that NMOS IS-12, Ember+, SMPTE ST 2138, SNMP and RPC serve: the parameter registry
-//! (wbs_plugin::params), every module's controls. Here each parameter is an OSC method at "/" + its path, read by a
-//! message with no argument, set by one with an argument, its changes sent to subscribers (tree.rs, subs.rs).
+//! The tree is the one that NMOS (Networked Media Open Specifications) IS-12, Ember+, SMPTE (Society of Motion Picture
+//! and Television Engineers) ST 2138, SNMP (Simple Network Management Protocol) and RPC (Remote Procedure Call) serve:
+//! the parameter registry (`wbs_plugin::params`), every module's controls. Here each parameter is an OSC method at "/"
+//! + its path, read by a message with no argument, set by one with an argument, its changes sent to subscribers
+//! (tree.rs, subs.rs).
 //!
 //! - osc.rs: the wire (OSC 1.0 and 1.1: every type tag, bundles, time tags, SLIP, address patterns with `//`).
-//! - tree.rs: the address space and the /wbs service methods; OSCQuery's JSON of the tree.
-//! - server.rs: UDP and TCP (SLIP or size-framed, and OSCQuery on HTTP) on :9017 (WBS_OSC_PORT; IS-07 :9013, IS-12
-//!   :9014, ST 2138 :9015, RPC :9016); bundles kept for their time.
+//! - tree.rs: the address space and the /wbs service methods; OSCQuery's JSON (JavaScript Object Notation) of the tree.
+//! - server.rs: UDP (User Datagram Protocol) and TCP (Transmission Control Protocol) (SLIP or size-framed, and OSCQuery
+//!   on HTTP (HyperText Transfer Protocol)) on :9017 (WBS_OSC_PORT; IS-07 :9013, IS-12 :9014, ST 2138 :9015, RPC
+//!   :9016); bundles kept for their time.
 //! - subs.rs: the subscribers and the thread that sends them the changes.
 //!
 //! Writes only while CONTROL is on (off by default, kept in osc.json beside the log). Served on every interface, and
@@ -19,11 +22,11 @@
 //!
 //!   GET  /api/osc            {port, serving, local_only, control, protocol, addresses, modules, packets, bad, limited,
 //!                             waiting, tcp, subscribers, events, announced}
-//!   GET  /api/osc/monitor?since=n   {rows: [{n, t, dir in|out, peer, addr, args, did}], next, paused}
-//!   POST /api/osc            {"control": bool} | {"drop": subscriber index}
+//!   GET  /api/osc/monitor?since=n   {rows: [{`n`, `t`, `dir` in|out, peer, `addr`, `args`, did}], next, paused}
+//!   POST /api/osc            {"control": `bool`} | {"drop": subscriber index}
 //!                            | {"message": {"address", "args": [..]}}: as if sent by a client (the XTM's TRY)
 //!                            | {"send": {"host", "port", "address", "args": [..]}}: sent from the Tap's OSC port to a device
-//!   POST /api/osc/monitor    {"pause": bool} | {"clear": true}
+//!   POST /api/osc/monitor    {"pause": `bool`} | {"clear": true}
 
 pub mod osc;
 mod plugin;
@@ -47,13 +50,13 @@ const EVENTS: usize = 40;
 pub const SERVICE_UDP: &str = "_osc._udp.local.";
 pub const SERVICE_JSON: &str = "_oscjson._tcp.local.";
 
-pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
+pub(crate) fn lock<Guarded>(mutex: &Mutex<Guarded>) -> MutexGuard<'_, Guarded> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The port number (UDP and TCP): WBS_OSC_PORT, else 9017.
 pub fn port() -> u16 {
-    std::env::var("WBS_OSC_PORT").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(9017)
+    std::env::var("WBS_OSC_PORT").ok().and_then(|text| text.trim().parse().ok()).unwrap_or(9017)
 }
 
 /// Serve this machine only: the install profile announces nothing, or a dry run (WBS_OSC_LIVE=1: every interface).
@@ -70,10 +73,10 @@ struct State {
     control: bool,
     paused: bool,
     rows: VecDeque<Value>,
-    seq: u64,
+    sequence: u64,
     events: VecDeque<(f64, String)>,
-    msgs_in: u64,
-    msgs_out: u64,
+    messages_in: u64,
+    messages_out: u64,
 }
 
 fn save_path() -> std::path::PathBuf {
@@ -81,10 +84,18 @@ fn save_path() -> std::path::PathBuf {
 }
 
 fn state() -> MutexGuard<'static, State> {
-    static S: OnceLock<Mutex<State>> = OnceLock::new();
-    lock(S.get_or_init(|| {
-        let v: Value = std::fs::read_to_string(save_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        Mutex::new(State { control: v["control"].as_bool().unwrap_or(false), paused: false, rows: VecDeque::new(), seq: 0, events: VecDeque::new(), msgs_in: 0, msgs_out: 0 })
+    static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+    lock(STATE.get_or_init(|| {
+        let saved: Value = std::fs::read_to_string(save_path()).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null);
+        Mutex::new(State {
+            control: saved["control"].as_bool().unwrap_or(false),
+            paused: false,
+            rows: VecDeque::new(),
+            sequence: 0,
+            events: VecDeque::new(),
+            messages_in: 0,
+            messages_out: 0,
+        })
     }))
 }
 
@@ -95,117 +106,119 @@ pub fn control() -> bool {
 
 /// Turns CONTROL on or off, and keeps it in osc.json.
 pub fn set_control(on: bool) {
-    let mut st = state();
-    if st.control == on {
+    let mut current = state();
+    if current.control == on {
         return;
     }
-    st.control = on;
-    drop(st);
-    if let Err(e) = std::fs::write(save_path(), serde_json::to_string_pretty(&json!({"control": on})).unwrap_or_default()) {
-        wbs_log::warn("OSC", &format!("save {}: {e}", save_path().display()));
+    current.control = on;
+    drop(current);
+    if let Err(write_error) = std::fs::write(save_path(), serde_json::to_string_pretty(&json!({"control": on})).unwrap_or_default()) {
+        wbs_log::warn("OSC", &format!("save {}: {write_error}", save_path().display()));
     }
     event(format!("CONTROL {}", if on { "on: clients may set" } else { "off: read only" }));
 }
 
-pub(crate) fn event(msg: String) {
-    wbs_log::info("OSC", &msg);
-    let mut st = state();
-    st.events.push_back((now_f64(), msg));
-    while st.events.len() > EVENTS {
-        st.events.pop_front();
+pub(crate) fn event(message: String) {
+    wbs_log::info("OSC", &message);
+    let mut current = state();
+    current.events.push_back((now_f64(), message));
+    while current.events.len() > EVENTS {
+        current.events.pop_front();
     }
 }
 
-fn row(st: &mut State, dir: &str, peer: &Peer, addr: &str, args: &str, did: &str) {
+fn row(current: &mut State, direction: &str, peer: &Peer, address: &str, arguments: &str, did: &str) {
     let now = now_f64();
-    st.seq += 1;
-    if st.paused {
+    current.sequence += 1;
+    if current.paused {
         return;
     }
-    st.rows.push_back(json!({"n": st.seq, "t": now, "dir": dir, "peer": peer.text(), "addr": addr, "args": args, "did": did}));
-    while st.rows.len() > ROWS || st.rows.front().is_some_and(|r| now - r["t"].as_f64().unwrap_or(now) > ROW_AGE) {
-        st.rows.pop_front();
+    current.rows.push_back(json!({"n": current.sequence, "t": now, "dir": direction, "peer": peer.text(), "addr": address, "args": arguments, "did": did}));
+    while current.rows.len() > ROWS || current.rows.front().is_some_and(|oldest| now - oldest["t"].as_f64().unwrap_or(now) > ROW_AGE) {
+        current.rows.pop_front();
     }
 }
 
 /// A message in, for the monitor.
-pub(crate) fn log_in(peer: &Peer, addr: &str, args: &str, did: &str) {
-    let mut st = state();
-    st.msgs_in += 1;
-    row(&mut st, "in", peer, addr, args, did);
+pub(crate) fn log_in(peer: &Peer, address: &str, arguments: &str, did: &str) {
+    let mut current = state();
+    current.messages_in += 1;
+    row(&mut current, "in", peer, address, arguments, did);
 }
 
-/// Messages out (`n` of them, the first shown), for the monitor.
-pub(crate) fn log_out(peer: &Peer, first: &osc::Message, n: u64) {
-    let mut st = state();
-    st.msgs_out += n;
-    let more = if n > 1 { format!("and {} more", n - 1) } else { String::new() };
-    row(&mut st, "out", peer, &first.addr, &osc::args_text(&first.args), &more);
+/// Messages out (`message_count` of them, the first shown), for the monitor.
+pub(crate) fn log_out(peer: &Peer, first: &osc::Message, message_count: u64) {
+    let mut current = state();
+    current.messages_out += message_count;
+    let more = if message_count > 1 { format!("and {} more", message_count - 1) } else { String::new() };
+    row(&mut current, "out", peer, &first.address, &osc::arguments_text(&first.arguments), &more);
 }
 
-/// The port, bound at the start or tried again each 30 s while taken (Tap #74).
+/// The port, bound at the start or tried again each 30 seconds while taken (Tap #74).
 static SERVING: OnceLock<Arc<Binding>> = OnceLock::new();
 
 /// (port, this machine only) while served.
 pub fn serving() -> Option<(u16, bool)> {
-    SERVING.get().and_then(|b| b.served())
+    SERVING.get().and_then(|binding| binding.served())
 }
 
 /// True while the port is taken by another program (the face says PORT TAKEN).
 pub fn port_taken() -> bool {
-    SERVING.get().is_some_and(|b| b.port_taken())
+    SERVING.get().is_some_and(|binding| binding.port_taken())
 }
 
 static ANNOUNCED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Binds UDP and TCP on the port and serves each on a thread. The plugin calls it once, when the Tap starts. A port
-/// taken now is tried again each 30 s (Tap #74).
+/// taken now is tried again each 30 seconds (Tap #74).
 pub fn start() {
     // every interface only where the profile's firewall opens :9017 (linux/tap-ports.tsv, Tap #83)
     let _ = SERVING.set(listen(port(), !wbs_common::profile::lan("osc", Some("WBS_OSC_LIVE")), wbs_common::bind::RETRY));
 }
 
-/// Binds UDP and TCP on `p` (both, or neither: a half-bound port is tried again), each `every` until free, and serves
-/// them. Why: start() and the test of a taken port.
-pub(crate) fn listen(p: u16, local: bool, every: std::time::Duration) -> Arc<Binding> {
-    let ip = if local { "127.0.0.1" } else { "0.0.0.0" };
-    let bind = move || -> std::io::Result<_> { Ok((std::net::UdpSocket::bind((ip, p))?, std::net::TcpListener::bind((ip, p))?)) };
-    wbs_common::bind::keep_bound_every(every, "OSC", "OSC", p, local, bind, move |(u, t)| {
-        std::thread::Builder::new().name("osc-udp".into()).spawn(move || server::serve_udp(u)).ok();
-        std::thread::Builder::new().name("osc-tcp".into()).spawn(move || server::serve_tcp(t)).ok();
-        wbs_log::info("OSC", &format!("OSC on UDP and TCP {}:{p}", if local { "127.0.0.1" } else { "every interface" }));
+/// Binds UDP and TCP on `port_number` (both, or neither: a half-bound port is tried again), each `every` until free,
+/// and serves them. Why: start() and the test of a taken port.
+pub(crate) fn listen(port_number: u16, local: bool, every: std::time::Duration) -> Arc<Binding> {
+    let interface = if local { "127.0.0.1" } else { "0.0.0.0" };
+    let bind = move || -> std::io::Result<_> {
+        Ok((std::net::UdpSocket::bind((interface, port_number))?, std::net::TcpListener::bind((interface, port_number))?))
+    };
+    wbs_common::bind::keep_bound_every(every, "OSC", "OSC", port_number, local, bind, move |(udp_socket, tcp_listener)| {
+        std::thread::Builder::new().name("osc-udp".into()).spawn(move || server::serve_udp(udp_socket)).ok();
+        std::thread::Builder::new().name("osc-tcp".into()).spawn(move || server::serve_tcp(tcp_listener)).ok();
+        wbs_log::info("OSC", &format!("OSC on UDP and TCP {}:{port_number}", if local { "127.0.0.1" } else { "every interface" }));
         if !local {
-            announce(p);
+            announce(port_number);
         }
     })
 }
 
 /// Announces the server on Bonjour: `_osc._udp` (OSC) and `_oscjson._tcp` (OSCQuery).
-fn announce(p: u16) {
-    let d = match mdns_sd::ServiceDaemon::new() {
-        Ok(d) => d,
-        Err(e) => return wbs_log::warn("OSC", &format!("Bonjour off: {e}")),
+fn announce(port_number: u16) {
+    let daemon = match mdns_sd::ServiceDaemon::new() {
+        Ok(daemon) => daemon,
+        Err(daemon_error) => return wbs_log::warn("OSC", &format!("Bonjour off: {daemon_error}")),
     };
     let name = format!("WBS OSC {}", host_name());
-    let mut a = lock(&ANNOUNCED);
-    for svc in [SERVICE_UDP, SERVICE_JSON] {
-        let props = [("txtvers", "1"), ("tree", "WBS")];
-        if let Ok(info) = mdns_sd::ServiceInfo::new(svc, &name, &wbs_sdp::mdns_host(), wbs_net::host_v4().to_string(), p, &props[..]) {
-            let full = info.get_fullname().to_string();
-            if d.register(info).is_ok() {
-                a.push(full);
+    let mut announced = lock(&ANNOUNCED);
+    for service in [SERVICE_UDP, SERVICE_JSON] {
+        let properties = [("txtvers", "1"), ("tree", "WBS")];
+        if let Ok(information) = mdns_sd::ServiceInfo::new(service, &name, &wbs_sdp::mdns_host(), wbs_net::host_v4().to_string(), port_number, &properties[..]) {
+            let full = information.get_fullname().to_string();
+            if daemon.register(information).is_ok() {
+                announced.push(full);
             }
         }
     }
     // the daemon lives as long as the Tap: it answers the queries
-    std::mem::forget(d);
+    std::mem::forget(daemon);
 }
 
 /// Its device for GET /api/plugins: the server. Counters only.
 pub fn devices() -> Vec<wbs_plugin::Device> {
-    let (control, i, o) = {
-        let st = state();
-        (st.control, st.msgs_in, st.msgs_out)
+    let (control, messages_in, messages_out) = {
+        let current = state();
+        (current.control, current.messages_in, current.messages_out)
     };
     vec![wbs_plugin::Device {
         id: "server".into(),
@@ -213,8 +226,8 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
         kind: "osc-server".into(),
         on: serving().is_some(),
         endpoints: vec!["/api/osc#control".into(), "/api/osc/monitor".into()],
-        extra: json!({"port": serving().map(|s| s.0).unwrap_or_else(port), "local_only": serving().map(|s| s.1), "port_taken": port_taken(), "control": control,
-                      "in": i, "out": o, "subscribers": subs::count()}),
+        extra: json!({"port": serving().map(|served| served.0).unwrap_or_else(port), "local_only": serving().map(|served| served.1), "port_taken": port_taken(),
+                      "control": control, "in": messages_in, "out": messages_out, "subscribers": subs::count()}),
         ..Default::default()
     }]
 }
@@ -223,95 +236,104 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
 pub fn status() -> Value {
     use std::sync::atomic::Ordering::Relaxed;
     let addresses = wbs_plugin::params::count();
-    let st = state();
+    let current = state();
     json!({
-        "port": serving().map(|s| s.0).unwrap_or_else(port),
+        "port": serving().map(|served| served.0).unwrap_or_else(port),
         "serving": serving().is_some(),
         "port_taken": port_taken(),
-        "local_only": serving().map(|s| s.1),
-        "control": st.control,
+        "local_only": serving().map(|served| served.1),
+        "control": current.control,
         "protocol": tree::PROTOCOL,
         "addresses": addresses,
         "packets": server::PACKETS.load(Relaxed),
         "bad": server::BAD.load(Relaxed),
         "limited": server::LIMITED.load(Relaxed),
-        "in": st.msgs_in,
-        "out": st.msgs_out,
+        "in": current.messages_in,
+        "out": current.messages_out,
         "waiting": server::waiting(),
         "tcp": server::tcp_count(),
         "subscribers": subs::json(),
         "announced": *lock(&ANNOUNCED),
-        "events": st.events.iter().rev().map(|(t, m)| json!({"t": t, "msg": m})).collect::<Vec<_>>(),
+        "events": current.events.iter().rev().map(|(time, message)| json!({"t": time, "msg": message})).collect::<Vec<_>>(),
     })
 }
 
 /// GET /api/osc/monitor?since=n
 pub fn monitor(query: &str) -> Value {
-    let since: u64 = query.split('&').find_map(|kv| kv.strip_prefix("since=")).and_then(|v| v.parse().ok()).unwrap_or(0);
-    let st = state();
-    let rows: Vec<&Value> = st.rows.iter().filter(|r| r["n"].as_u64().unwrap_or(0) > since).collect();
+    let since: u64 = query.split('&').find_map(|pair| pair.strip_prefix("since=")).and_then(|text| text.parse().ok()).unwrap_or(0);
+    let current = state();
+    let rows: Vec<&Value> = current.rows.iter().filter(|row| row["n"].as_u64().unwrap_or(0) > since).collect();
     // the first look gets the last 200 only
     let rows: Vec<&Value> = if since == 0 { rows.iter().rev().take(200).rev().copied().collect() } else { rows };
-    json!({"rows": rows, "next": st.seq, "paused": st.paused, "now": now_f64()})
+    json!({"rows": rows, "next": current.sequence, "paused": current.paused, "now": now_f64()})
 }
 
 /// POST /api/osc/monitor
-pub fn post_monitor(d: &Map<String, Value>) -> Result<Value, String> {
-    let mut st = state();
-    if let Some(p) = d.get("pause").and_then(Value::as_bool) {
-        st.paused = p;
+pub fn post_monitor(request: &Map<String, Value>) -> Result<Value, String> {
+    let mut current = state();
+    if let Some(pause) = request.get("pause").and_then(Value::as_bool) {
+        current.paused = pause;
     }
-    if d.get("clear").and_then(Value::as_bool) == Some(true) {
-        st.rows.clear();
+    if request.get("clear").and_then(Value::as_bool) == Some(true) {
+        current.rows.clear();
     }
-    let (n, paused) = (st.seq, st.paused);
-    Ok(json!({"next": n, "paused": paused, "rows": []}))
+    let (next, paused) = (current.sequence, current.paused);
+    Ok(json!({"next": next, "paused": paused, "rows": []}))
 }
 
-fn args_of(v: &Value) -> Vec<osc::Arg> {
-    match v {
-        Value::Array(a) => a.iter().map(osc::json_arg).collect(),
+fn arguments_of(value: &Value) -> Vec<osc::Argument> {
+    match value {
+        Value::Array(items) => items.iter().map(osc::json_argument).collect(),
         Value::Null => vec![],
-        v => vec![osc::json_arg(v)],
+        value => vec![osc::json_argument(value)],
     }
+}
+
+/// A reply as the face shows it: its address, its arguments as JSON, and as text.
+fn reply_json(reply: &osc::Message) -> Value {
+    json!({"address": reply.address, "args": reply.arguments.iter().map(osc::argument_json).collect::<Vec<_>>(), "text": osc::arguments_text(&reply.arguments)})
 }
 
 /// POST /api/osc
-pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
-    if let Some(on) = d.get("control").and_then(Value::as_bool) {
+pub fn post(request: &Map<String, Value>) -> Result<Value, String> {
+    if let Some(on) = request.get("control").and_then(Value::as_bool) {
         set_control(on);
     }
-    if let Some(i) = d.get("drop").and_then(Value::as_u64) {
-        if let Some(who) = subs::drop_at(i as usize) {
+    if let Some(subscriber_index) = request.get("drop").and_then(Value::as_u64) {
+        if let Some(who) = subs::drop_at(subscriber_index as usize) {
             event(format!("{who} dropped from the XTM"));
         }
     }
-    if let Some(m) = d.get("message") {
-        let addr = m["address"].as_str().ok_or("message.address: an OSC address")?;
-        let msg = osc::Message::new(addr, args_of(&m["args"]));
-        let done = tree::dispatch(&Peer::Xtm, &msg);
-        log_in(&Peer::Xtm, addr, &osc::args_text(&msg.args), &done.did);
-        let replies: Vec<Value> = done.replies.iter().map(|r| json!({"address": r.addr, "args": r.args.iter().map(osc::arg_json).collect::<Vec<_>>(), "text": osc::args_text(&r.args)})).collect();
+    if let Some(message_request) = request.get("message") {
+        let address = message_request["address"].as_str().ok_or("message.address: an OSC address")?;
+        let message = osc::Message::new(address, arguments_of(&message_request["args"]));
+        let done = tree::dispatch(&Peer::Xtm, &message);
+        log_in(&Peer::Xtm, address, &osc::arguments_text(&message.arguments), &done.did);
+        let replies: Vec<Value> = done.replies.iter().map(reply_json).collect();
         return Ok(json!({"did": done.did, "replies": replies}));
     }
-    if let Some(s) = d.get("send") {
-        let host = s["host"].as_str().ok_or("send.host: a device's address")?;
-        let p = s["port"].as_u64().filter(|p| (1..=65535).contains(p)).ok_or("send.port: 1 … 65535")? as u16;
-        let addr = s["address"].as_str().filter(|a| a.starts_with('/')).ok_or("send.address: an OSC address (/…)")?;
+    if let Some(send_request) = request.get("send") {
+        let host = send_request["host"].as_str().ok_or("send.host: a device's address")?;
+        let port_number = send_request["port"].as_u64().filter(|number| (1..=65535).contains(number)).ok_or("send.port: 1 … 65535")? as u16;
+        let address = send_request["address"].as_str().filter(|address| address.starts_with('/')).ok_or("send.address: an OSC address (/…)")?;
         use std::net::ToSocketAddrs;
-        let to = (host, p).to_socket_addrs().map_err(|e| format!("{host}: {e}"))?.next().ok_or_else(|| format!("{host}: no address"))?;
-        let msg = osc::Message::new(addr, args_of(&s["args"]));
-        let (n, back) = server::send_alone(to, &msg)?;
+        let to = (host, port_number)
+            .to_socket_addrs()
+            .map_err(|resolve_error| format!("{host}: {resolve_error}"))?
+            .next()
+            .ok_or_else(|| format!("{host}: no address"))?;
+        let message = osc::Message::new(address, arguments_of(&send_request["args"]));
+        let (bytes_sent, back) = server::send_alone(to, &message)?;
         {
-            let mut st = state();
-            st.msgs_out += 1;
-            row(&mut st, "out", &Peer::Udp(to), addr, &osc::args_text(&msg.args), "sent from the XTM");
-            for r in &back {
-                row(&mut st, "in", &Peer::Udp(to), &r.addr, &osc::args_text(&r.args), "its answer: shown only");
+            let mut current = state();
+            current.messages_out += 1;
+            row(&mut current, "out", &Peer::Udp(to), address, &osc::arguments_text(&message.arguments), "sent from the XTM");
+            for reply in &back {
+                row(&mut current, "in", &Peer::Udp(to), &reply.address, &osc::arguments_text(&reply.arguments), "its answer: shown only");
             }
         }
-        let replies: Vec<Value> = back.iter().map(|r| json!({"address": r.addr, "args": r.args.iter().map(osc::arg_json).collect::<Vec<_>>(), "text": osc::args_text(&r.args)})).collect();
-        return Ok(json!({"sent": n, "to": to.to_string(), "replies": replies}));
+        let replies: Vec<Value> = back.iter().map(reply_json).collect();
+        return Ok(json!({"sent": bytes_sent, "to": to.to_string(), "replies": replies}));
     }
     Ok(status())
 }
