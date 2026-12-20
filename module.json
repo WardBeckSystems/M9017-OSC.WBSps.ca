@@ -13,7 +13,7 @@
       "io": { "in": "data", "out": "data" },
       "guide": [
         "WATCH PORT. Clients send to this port.",
-        "PUSH CONTROL to let clients set values.",
+        "WATCH CONTROL lit (on by default): clients may set values. PUSH it for read only.",
         "WATCH IN count up when a client sends."
       ]
     },
@@ -29,7 +29,7 @@
       "engine": { "plugin": "osc", "device": "server" },
       "io": { "in": "data", "out": "data" },
       "guide": [
-        "PUSH CONTROL on the OSC SERVER.",
+        "WATCH CONTROL lit on the OSC SERVER (on by default).",
         "TYPE an address, such as /faders/1/level.",
         "TYPE a VALUE.",
         "PUSH TRY to set it.",

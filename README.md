@@ -25,12 +25,12 @@ Open the XTM at [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Au
 **M9017 OSC Server**
 
 1. WATCH PORT. Clients send to this port.
-2. PUSH CONTROL to let clients set values.
+2. WATCH CONTROL lit (on by default): clients may set values. PUSH it for read only.
 3. WATCH IN count up when a client sends.
 
 **M9017 OSC Try and Send**
 
-1. PUSH CONTROL on the OSC SERVER.
+1. WATCH CONTROL lit on the OSC SERVER (on by default).
 2. TYPE an address, such as /faders/1/level.
 3. TYPE a VALUE.
 4. PUSH TRY to set it.

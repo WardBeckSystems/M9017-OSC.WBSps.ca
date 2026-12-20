@@ -16,7 +16,7 @@
 //!   :9016); bundles kept for their time.
 //! - subs.rs: the subscribers and the thread that sends them the changes.
 //!
-//! Writes only while CONTROL is on (off by default, kept in osc.json beside the log). Served on every interface, and
+//! Writes only while CONTROL is on (on by default; a saved choice in osc.json beside the log wins). Served on every interface, and
 //! announced on Bonjour as `_osc._udp` and `_oscjson._tcp`, while the install profile announces; else on this machine
 //! only (127.0.0.1). WBS_OSC_LIVE=1 serves every interface anyway.
 //!
@@ -88,7 +88,7 @@ fn state() -> MutexGuard<'static, State> {
     lock(STATE.get_or_init(|| {
         let saved: Value = std::fs::read_to_string(save_path()).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null);
         Mutex::new(State {
-            control: saved["control"].as_bool().unwrap_or(false),
+            control: saved["control"].as_bool().unwrap_or(true),
             paused: false,
             rows: VecDeque::new(),
             sequence: 0,
