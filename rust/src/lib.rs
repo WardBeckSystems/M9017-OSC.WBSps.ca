@@ -5,8 +5,8 @@
 //!
 //! The tree is the one that NMOS (Networked Media Open Specifications) IS-12, Ember+, SMPTE (Society of Motion Picture
 //! and Television Engineers) ST 2138, SNMP (Simple Network Management Protocol) and RPC (Remote Procedure Call) serve:
-//! the parameter registry (`wbs_plugin::params`), every module's controls. Here each parameter is an OSC method at "/"
-//! + its path, read by a message with no argument, set by one with an argument, its changes sent to subscribers
+//! the parameter registry (`wbs_plugin::params`), every module's controls. Here each parameter is an OSC method at "/" plus
+//! its path, read by a message with no argument, set by one with an argument, its changes sent to subscribers
 //! (tree.rs, subs.rs).
 //!
 //! - osc.rs: the wire (OSC 1.0 and 1.1: every type tag, bundles, time tags, SLIP, address patterns with `//`).
