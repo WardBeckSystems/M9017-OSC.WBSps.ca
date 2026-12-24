@@ -82,7 +82,7 @@ export class OscView {
       <section class="dv-m498 osc-mod osc-srv" data-rack-break="page" data-rack-group="OSC" data-rack-units="3" style="--rack-units:3" aria-label="OSC SERVER">
         ${top}<div class="wbs-mod-does">OSC SERVER</div>
         <div class="osc-card">
-          <div class="osc-keys"><button type="button" class="dv-key" data-osc="control" aria-pressed="false" title="Clients may set and fire while it is lit; off, OSC is read only">CONTROL</button></div>
+          <div class="osc-keys"><button type="button" class="wbs-key dv-key" data-osc="control" aria-pressed="false" title="Clients may set and fire while it is lit; off, OSC is read only">CONTROL</button></div>
           <div class="osc-big" data-osc-port></div>
           <div class="osc-state" data-osc-where></div>
           <div class="osc-counts" data-osc-counts></div>
@@ -97,21 +97,21 @@ export class OscView {
         <div class="osc-card">
           <label class="osc-field">ADDRESS<input id="oscAddr" value="/faders/1/level" spellcheck="false" autocomplete="off"></label>
           <label class="osc-field">VALUE<input id="oscVal" placeholder="none: read it" spellcheck="false" autocomplete="off"></label>
-          <div class="osc-keys"><button type="button" class="dv-key" data-osc="try" title="Run it on this console's tree, as a client would">TRY</button>
-            <button type="button" class="dv-key" data-osc="list" title="Every address that ADDRESS matches (a pattern: * ? [1-4] {a,b} //)">LIST</button></div>
+          <div class="osc-keys"><button type="button" class="wbs-key dv-key" data-osc="try" title="Run it on this console's tree, as a client would">TRY</button>
+            <button type="button" class="wbs-key dv-key" data-osc="list" title="Every address that ADDRESS matches (a pattern: * ? [1-4] {a,b} //)">LIST</button></div>
           <div class="snmp-tree osc-answer" data-osc-answer></div>
           <div class="osc-sub-head">SEND TO A DEVICE</div>
           <div class="osc-row"><label class="osc-field">HOST<input id="oscHost" placeholder="10.0.0.20" spellcheck="false" autocomplete="off"></label>
             <label class="osc-field osc-port">PORT<input id="oscPort" inputmode="numeric" placeholder="8000" autocomplete="off"></label></div>
-          <div class="osc-keys"><button type="button" class="dv-key" data-osc="send" title="Send ADDRESS and VALUE from the TAP's OSC port to the device">SEND</button></div>
+          <div class="osc-keys"><button type="button" class="wbs-key dv-key" data-osc="send" title="Send ADDRESS and VALUE from the TAP's OSC port to the device">SEND</button></div>
           <div class="osc-state" data-osc-sent></div>
         </div>
         <i class="dv-screw dv-screw-bottom"></i>
       </section>
       <section class="dv-m498 osc-mod osc-mon" data-rack-group="OSC" data-rack-units="4" style="--rack-units:4" aria-label="OSC MONITOR">
         ${top}<div class="wbs-mod-does">MONITOR</div>
-        <div class="osc-keys"><button type="button" class="dv-key" data-osc="pause" aria-pressed="false">PAUSE</button>
-          <button type="button" class="dv-key" data-osc="clear">CLEAR</button></div>
+        <div class="osc-keys"><button type="button" class="wbs-key dv-key" data-osc="pause" aria-pressed="false">PAUSE</button>
+          <button type="button" class="wbs-key dv-key" data-osc="clear">CLEAR</button></div>
         <div class="snmp-tree osc-strip" data-osc-strip></div>
         <i class="dv-screw dv-screw-bottom"></i>
       </section>`;
@@ -223,6 +223,7 @@ export class OscView {
       port.textContent = this.online === false ? 'NO TAP' : '';
       where.textContent = '';
       controlKey.classList.remove('dv-on');
+      controlKey.setAttribute('aria-pressed', 'false');
       return;
     }
     controlKey.classList.toggle('dv-on', status.control);
