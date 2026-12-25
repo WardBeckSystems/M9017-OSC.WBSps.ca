@@ -25,12 +25,12 @@ Open the XTM at [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Au
 **M9017 OSC Server**
 
 1. WATCH PORT. Clients send to this port.
-2. WATCH CONTROL lit (on by default): clients may set values. PUSH it for read only.
+2. WATCH CONTROL: lit lets clients set.
 3. WATCH IN count up when a client sends.
 
 **M9017 OSC Try and Send**
 
-1. WATCH CONTROL lit on the OSC SERVER (on by default).
+1. WATCH CONTROL lit on OSC SERVER.
 2. TYPE an address, such as /faders/1/level.
 3. TYPE a VALUE.
 4. PUSH TRY to set it.
@@ -309,6 +309,78 @@ curl -s 'localhost:9017/?HOST_INFO'
 | `server.rs` | UDP and TCP on one port, the framing, OSCQuery on HTTP (only Ward-Beck pages and pages of this computer may read it from a browser), bundles kept for their time, at most 256 kB a second of answers to one address |
 | `subs.rs` | the subscribers and the thread that sends them the changes |
 | `lib.rs` | CONTROL (kept in `osc.json` beside the log), the monitor, `/api/osc` |
+
+## HTTP API (application programming interface)
+
+The Tap answers on `http://localhost:8467`. The face uses these routes. A POST body is JSON (JavaScript Object
+Notation).
+
+| Route | What it does |
+|---|---|
+| `GET /api/osc` | Gives the server's state |
+| `GET /api/osc/monitor?since=<n>` | Gives the monitor rows after row `n` |
+| `POST /api/osc` | Sets CONTROL, drops a subscriber, runs a message or sends a message |
+| `POST /api/osc/monitor` | Pauses or clears the monitor |
+
+`GET /api/osc` gives:
+
+```
+{port, serving, port_taken, local_only, control, protocol, addresses, packets, bad, limited, in, out, waiting, tcp,
+ subscribers, announced: [<name>], events: [{t, msg}]}
+```
+
+`GET /api/osc/monitor` gives `{rows: [{n, t, dir, peer, addr, args, did}], next, paused, now}`. `dir` is `in` or `out`.
+Without `since`, the answer has the last 200 rows.
+
+`POST /api/osc` takes one of these bodies:
+
+| Body | What the Tap does | Answer |
+|---|---|---|
+| `{"control": true}` | Sets CONTROL and keeps it in `osc.json`. CONTROL is on by default | The state |
+| `{"drop": 0}` | Drops the subscriber with this index | The state |
+| `{"message": {"address": "/faders/1/level", "args": [-10]}}` | Runs the message on this Tap, as a client does (TRY) | `{did, replies}` |
+| `{"send": {"host": "192.0.2.10", "port": 9000, "address": "/ping", "args": []}}` | Sends the message to a device (SEND) | `{sent, to, replies}` |
+
+One reply is `{address, args, text}`. SEND waits 300 ms for replies.
+
+`POST /api/osc/monitor` takes `{"pause": true}` or `{"clear": true}`. It answers `{next, paused, rows: []}`.
+
+```sh
+curl -s localhost:8467/api/osc -d '{"message":{"address":"/wbs/ping","args":[1]}}'
+```
+
+## MIDI 2.0
+
+The profile is a draft: [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json). It has one
+parameter, `osc/control`. MIDI means Musical Instrument Digital Interface.
+
+## Install
+
+This module is part of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap). You do not
+install it alone.
+
+1. Install the Tap. On Linux:
+
+   ```sh
+   curl -LO https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap/releases/latest/download/ward-beck-audio-tap-linux.tar.gz
+   tar xzf ward-beck-audio-tap-linux.tar.gz
+   cd ward-beck-audio-tap-linux
+   bash install.sh
+   ```
+
+2. Or build the Tap from source:
+
+   ```sh
+   git clone --recursive https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+   linux/run.sh       # build and run
+   linux/install.sh   # install your build as a user service
+   ```
+
+3. Make sure that the Tap answers: `curl -s localhost:8467/api/osc`.
+4. Open <https://xtm.wbsps.ca>. The face is part of the XTM.
+
+The Linux build is the proven build. The Windows and macOS builds are developer previews. The Full node install profile opens UDP
+(User Datagram Protocol) and TCP (Transmission Control Protocol) port 9017 in the firewall.
 
 ## Licence
 
