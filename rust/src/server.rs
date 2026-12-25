@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use wbs_common::guard::{self, Verdict};
+use wbs_common::limit::{ConnectionLimit, IDLE_TIMEOUT, MAXIMUM_CONNECTIONS};
 use wbs_common::request::{self, HeadError};
 
 /// The biggest packet taken (bytes).
@@ -93,7 +94,11 @@ pub fn send(peer: &Peer, to: Option<SocketAddr>, bytes: &[u8]) {
             let connection = lock(connections()).get(identifier).cloned();
             if let Some((stream, framing)) = connection {
                 let framed = if framing == Framing::Slip { osc::slip_frame(bytes) } else { osc::size_frame(bytes) };
-                let _ = lock(&stream).write_all(&framed);
+                let mut stream = lock(&stream);
+                // a peer that takes no bytes is closed: its frame is cut, and its place is needed
+                if stream.write_all(&framed).is_err() {
+                    let _ = stream.shutdown(std::net::Shutdown::Both);
+                }
             }
         }
         Peer::Xtm => {}
@@ -277,17 +282,43 @@ pub fn serve_udp(socket: UdpSocket) {
 
 // ── TCP ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/// Serves TCP on `listener` forever: a thread a connection.
+/// Serves TCP on `listener` forever: a thread a connection, at most MAXIMUM_CONNECTIONS.
 pub fn serve_tcp(listener: TcpListener) {
+    serve_tcp_with(listener, IDLE_TIMEOUT)
+}
+
+/// `serve_tcp` with the silence after which a connection is closed. Why: the test does not wait ten minutes.
+pub(crate) fn serve_tcp_with(listener: TcpListener, idle: Duration) {
+    let limit = ConnectionLimit::new("OSC", MAXIMUM_CONNECTIONS);
     for stream in listener.incoming().flatten() {
-        std::thread::Builder::new().name("osc-conn".into()).spawn(move || connection(stream)).ok();
+        limit.spawn("osc-conn", move || connection(stream, idle));
     }
 }
 
-fn connection(stream: TcpStream) {
+/// The reads of an OSC connection: a silence as long as its read timeout ends it, unless it is subscribed. Why: a
+/// subscriber only listens, and may be silent for as long as it likes (at most `subs::MAXIMUM` of them).
+struct IdleReader {
+    stream: TcpStream,
+    identifier: u64,
+}
+
+impl Read for IdleReader {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        loop {
+            match self.stream.read(buffer) {
+                Err(error) if matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) && subs::subscribed(self.identifier) => {}
+                other => return other,
+            }
+        }
+    }
+}
+
+fn connection(stream: TcpStream, idle: Duration) {
     let Ok(far) = stream.peer_addr() else { return };
     let local = stream.local_addr().map(|local| local.ip().to_string()).unwrap_or_default();
     let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(idle));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
     let mut first = [0u8; 1];
     let peeked = stream.peek(&mut first).unwrap_or(0);
     if peeked == 0 {
@@ -302,7 +333,7 @@ fn connection(stream: TcpStream) {
     lock(connections()).insert(identifier, (Arc::new(Mutex::new(writer)), framing));
     let peer = Peer::Tcp(identifier, far);
     crate::event(format!("{} connected ({})", far, if framing == Framing::Slip { "OSC 1.1, SLIP" } else { "OSC 1.0, size-framed" }));
-    let mut reader = BufReader::new(stream);
+    let mut reader = BufReader::new(IdleReader { stream, identifier });
     match framing {
         Framing::Slip => {
             let mut slip_reader = SlipReader::new(MAXIMUM_PACKET);

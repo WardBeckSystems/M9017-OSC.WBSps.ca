@@ -467,6 +467,31 @@ fn over_tcp_slip_and_size_framed() {
 }
 
 #[test]
+fn a_silent_connection_is_closed_and_a_subscriber_is_kept() {
+    setup();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || crate::server::serve_tcp_with(listener, Duration::from_millis(200)));
+    let connect = || {
+        let stream = TcpStream::connect(address).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        stream
+    };
+    // silent before its first byte, and silent after it: closed
+    assert!(matches!(connect().read(&mut [0u8; 1]), Ok(0)));
+    let mut stream = connect();
+    stream.write_all(&[0xC0]).unwrap();
+    assert!(matches!(stream.read(&mut [0u8; 1]), Ok(0)));
+    // a subscriber that only listens stays, and is served after many idle times
+    let mut subscriber = connect();
+    subscriber.write_all(&slip_frame(&Message::new("/wbs/subscribe", vec![Argument::String("/osctest/nothing".into())]).encode())).unwrap();
+    assert!(subscriber.read(&mut [0u8; 4096]).unwrap() > 0, "no /wbs/subscribed");
+    std::thread::sleep(Duration::from_millis(700));
+    subscriber.write_all(&slip_frame(&Message::new("/wbs/ping", vec![Argument::Int(7)]).encode())).unwrap();
+    assert!(subscriber.read(&mut [0u8; 4096]).unwrap() > 0, "the subscriber was closed");
+}
+
+#[test]
 fn oscquery_over_http_on_the_tcp_port() {
     setup();
     let mut stream = tcp();
@@ -593,4 +618,19 @@ fn an_unlisted_address_reads_and_does_not_write() {
         assert!(!done.did.contains("WBS_CONTROL_PEERS"), "{}: {}", peer.text(), done.did);
     }
     wbs_common::guard::set_control_peers(None);
+}
+
+#[test]
+fn a_flood_of_connections_gets_no_more_than_the_maximum() {
+    setup();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || crate::server::serve_tcp(listener));
+    let held: Vec<TcpStream> = (0..wbs_common::limit::MAXIMUM_CONNECTIONS).map(|_| TcpStream::connect(address).unwrap()).collect();
+    let mut over = TcpStream::connect(address).unwrap();
+    over.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    assert!(matches!(over.read(&mut [0u8; 1]), Ok(0)), "the connection over the maximum stayed open");
+    let mut first = &held[0];
+    first.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+    assert!(first.read(&mut [0u8; 1]).is_err(), "a connection within the maximum was closed");
 }

@@ -251,6 +251,9 @@ UDP and TCP on port **9017** (`WBS_OSC_PORT`). On TCP the first byte says the fr
 `GET` is [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) (the tree as JSON), anything else is OSC 1.0 (an int32
 size before each packet). The answers go back to the sender, framed as it sent.
 
+At most 32 TCP connections at a time; the next is closed. A connection that sends nothing for 10 minutes is closed,
+unless it is subscribed. A connection that takes no bytes for 2 s is closed.
+
 Served on every interface, and announced on Bonjour as `_osc._udp` and `_oscjson._tcp`, while the install profile
 announces; otherwise on this computer only (127.0.0.1). `WBS_OSC_LIVE=1` serves every interface anyway.
 

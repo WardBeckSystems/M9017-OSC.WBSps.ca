@@ -90,6 +90,11 @@ pub fn drop_at(subscriber_index: usize) -> Option<String> {
     (subscriber_index < subscribers.len()).then(|| subscribers.remove(subscriber_index).peer.text())
 }
 
+/// Tells if TCP connection `identifier` is subscribed. Why: a subscribed connection is not closed for its silence.
+pub fn subscribed(identifier: u64) -> bool {
+    lock(list()).iter().any(|subscriber| matches!(subscriber.peer, Peer::Tcp(connection, _) if connection == identifier))
+}
+
 /// Ends every subscription of TCP connection `identifier` (it closed).
 pub fn closed(identifier: u64) {
     lock(list()).retain(|subscriber| !matches!(subscriber.peer, Peer::Tcp(connection, _) if connection == identifier));
