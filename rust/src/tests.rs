@@ -570,3 +570,27 @@ fn a_taken_port_serves_when_freed() {
     stream.read_to_string(&mut answer).unwrap();
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
 }
+
+/// With WBS_CONTROL_PEERS set, a set or a fire from an address that is not listed is refused, over UDP (User Datagram
+/// Protocol) and TCP (Transmission Control Protocol) alike; a read still answers.
+#[test]
+fn an_unlisted_address_reads_and_does_not_write() {
+    setup();
+    wbs_common::guard::set_control_peers(Some("192.0.2.10"));
+    let unlisted: std::net::SocketAddr = "192.0.2.99:8000".parse().unwrap();
+    let before = lock(&MODULE).3;
+    for peer in [Peer::Udp(unlisted), Peer::Tcp(u64::MAX, unlisted)] {
+        for (address, arguments) in [("/osctest/level", vec![Argument::Float(-7.0)]), ("/osctest/reset", vec![])] {
+            let done = tree::dispatch(&peer, &Message::new(address, arguments));
+            assert!(done.did.contains("WBS_CONTROL_PEERS"), "{address}: {}", done.did);
+        }
+        let read = tree::dispatch(&peer, &Message::new("/osctest/temp", vec![]));
+        assert_eq!(read.replies, vec![Message::new("/osctest/temp", vec![Argument::Float(41.5)])]);
+    }
+    assert_eq!(lock(&MODULE).3, before, "nothing was fired");
+    for peer in [Peer::Udp("192.0.2.10:8000".parse().unwrap()), Peer::Udp("127.0.0.1:8000".parse().unwrap()), Peer::Xtm] {
+        let done = tree::dispatch(&peer, &Message::new("/osctest/reset", vec![]));
+        assert!(!done.did.contains("WBS_CONTROL_PEERS"), "{}: {}", peer.text(), done.did);
+    }
+    wbs_common::guard::set_control_peers(None);
+}

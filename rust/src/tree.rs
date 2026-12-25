@@ -56,6 +56,16 @@ pub enum Peer {
 }
 
 impl Peer {
+    /// Tells if this sender may set and fire: the XTM's own face always, else `WBS_CONTROL_PEERS` decides
+    /// (wbs_common::guard::control_write_allowed). OSC carries no token. A UDP sender address can be forged.
+    pub fn may_write(&self) -> bool {
+        match self {
+            Peer::Udp(sender) => wbs_common::guard::control_write_allowed(Some(sender.ip()), None),
+            Peer::Tcp(_, far) => wbs_common::guard::control_write_allowed(Some(far.ip()), None),
+            Peer::Xtm => true,
+        }
+    }
+
     /// The address as text ("10.0.0.5:8000", "XTM").
     pub fn text(&self) -> String {
         match self {
@@ -238,7 +248,7 @@ pub fn dispatch(peer: &Peer, message: &Message) -> Done {
             if message.arguments.first().is_some_and(|first| !truthy(first)) {
                 continue;
             }
-            match fire(parameter) {
+            match allowed(peer).and_then(|()| fire(parameter)) {
                 Ok(()) => fired += 1,
                 Err(why) => {
                     errors += 1;
@@ -257,7 +267,7 @@ pub fn dispatch(peer: &Peer, message: &Message) -> Done {
             continue;
         }
         let before = entry.value.clone();
-        match argument_value(parameter, &message.arguments[0]).and_then(|value| set_value(parameter, &value)) {
+        match allowed(peer).and_then(|()| argument_value(parameter, &message.arguments[0])).and_then(|value| set_value(parameter, &value)) {
             // No echo when nothing changed: a value that comes back (another service's echo) ends there.
             Ok(now) if now == before => set += 1,
             Ok(now) => {
@@ -288,6 +298,11 @@ pub fn dispatch(peer: &Peer, message: &Message) -> Done {
         did.push("nothing (a button let go)".into());
     }
     Done { replies, did: did.join(", ") }
+}
+
+/// Refuses a set or a fire from a sender that `WBS_CONTROL_PEERS` does not allow. Why: dispatch() asks before it acts.
+fn allowed(peer: &Peer) -> Result<(), String> {
+    peer.may_write().then_some(()).ok_or_else(|| wbs_common::guard::CONTROL_PEER_REFUSAL.to_string())
 }
 
 fn set_value(parameter: &Param, value: &Value) -> Result<Value, String> {
