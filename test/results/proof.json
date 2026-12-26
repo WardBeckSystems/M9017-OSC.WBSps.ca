@@ -1,0 +1,116 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:37:12Z",
+   "fingerprint": "70d30b657528ba71c32603164205ae56718836f6450303a4df927e173c531f7a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "540ea98a5156876877629810b6d392e062576452",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "557f8d03c197"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:37:12Z",
+   "fingerprint": "70d30b657528ba71c32603164205ae56718836f6450303a4df927e173c531f7a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "540ea98a5156876877629810b6d392e062576452",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "557f8d03c197"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "1 view(s) as stored",
+   "date": "2026-12-26T13:37:12Z",
+   "fingerprint": "70d30b657528ba71c32603164205ae56718836f6450303a4df927e173c531f7a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "540ea98a5156876877629810b6d392e062576452",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "557f8d03c197"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 17 links, external skipped",
+   "date": "2026-12-26T13:37:12Z",
+   "fingerprint": "70d30b657528ba71c32603164205ae56718836f6450303a4df927e173c531f7a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "540ea98a5156876877629810b6d392e062576452",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "557f8d03c197"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:37:12Z",
+   "fingerprint": "70d30b657528ba71c32603164205ae56718836f6450303a4df927e173c531f7a",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "540ea98a5156876877629810b6d392e062576452",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "557f8d03c197"
+  }
+ },
+ "sets": {
+  "557f8d03c197": [
+   "OSC.WBSps.ca/.github/workflows/links.yml",
+   "OSC.WBSps.ca/.gitignore",
+   "OSC.WBSps.ca/.gitmodules",
+   "OSC.WBSps.ca/LICENSE",
+   "OSC.WBSps.ca/NOTICE",
+   "OSC.WBSps.ca/README.md",
+   "OSC.WBSps.ca/TEST.md",
+   "OSC.WBSps.ca/midi/README.md",
+   "OSC.WBSps.ca/midi/profile.json",
+   "OSC.WBSps.ca/module-interface.json",
+   "OSC.WBSps.ca/module.json",
+   "OSC.WBSps.ca/rust/Cargo.toml",
+   "OSC.WBSps.ca/rust/build.rs",
+   "OSC.WBSps.ca/rust/examples/use_it.rs",
+   "OSC.WBSps.ca/rust/src/lib.rs",
+   "OSC.WBSps.ca/rust/src/osc.rs",
+   "OSC.WBSps.ca/rust/src/plugin.rs",
+   "OSC.WBSps.ca/rust/src/server.rs",
+   "OSC.WBSps.ca/rust/src/subs.rs",
+   "OSC.WBSps.ca/rust/src/tests.rs",
+   "OSC.WBSps.ca/rust/src/tree.rs",
+   "OSC.WBSps.ca/spec/OpenSoundControl.org",
+   "OSC.WBSps.ca/test/golden/discovery-osc.json",
+   "OSC.WBSps.ca/test/module-test.json",
+   "OSC.WBSps.ca/test/run.mjs",
+   "OSC.WBSps.ca/web/index.ts",
+   "OSC.WBSps.ca/web/osc.css"
+  ]
+ }
+}
