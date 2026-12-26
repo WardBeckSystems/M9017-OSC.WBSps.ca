@@ -10,7 +10,7 @@
 
 Open Sound Control as one more protocol of the Ward-Beck Audio Tap's tree. The tree is the one that NMOS IS-12, Ember+,
 SMPTE ST 2138, SNMP and RPC serve: every control of every module (the Tap's parameter registry). Here each one is an
-OSC address. In the XTM: CONTROL → OSC. The number is the port that the server listens on.
+OSC address. In the XTM: NMOS → OSC. The number is the port that the server listens on.
 
 The wire follows the specification at [opensoundcontrol.stanford.edu](https://opensoundcontrol.stanford.edu/) (its source,
 [CNMAT/OpenSoundControl.org](https://github.com/CNMAT/OpenSoundControl.org), is kept here unchanged as the submodule
@@ -49,7 +49,7 @@ Open the XTM at [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Au
 
 ## Controls
 
-Three modules make the bucket (web/, CONTROL → OSC). Each one shows M9017; the name at its foot tells them apart.
+Three modules make the bucket (web/, NMOS → OSC). Each one shows M9017; the name at its foot tells them apart.
 
 | Module | What |
 |---|---|

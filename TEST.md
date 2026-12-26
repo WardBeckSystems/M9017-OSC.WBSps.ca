@@ -13,7 +13,7 @@ node tools/module-test.mjs OSC.WBSps.ca
 ```
 
 It runs [test/module-test.json](test/module-test.json): links, `cargo test -p wbs-osc`, the XTM headless (the OSC
-SERVER, TRY · SEND and MONITOR modules in CONTROL ▸ OSC), and `GET /api/osc` and `GET /api/osc/monitor` when the Tap
+SERVER, TRY · SEND and MONITOR modules in NMOS → OSC), and `GET /api/osc` and `GET /api/osc/monitor` when the Tap
 answers.
 
 `cargo test -p wbs-osc` covers:
@@ -32,7 +32,7 @@ answers.
 
 ## By hand
 
-1. CONTROL ▸ OSC. The three modules show M9017 at the top right. OSC SERVER reads `PORT 9017` and
+1. NMOS → OSC. The three modules show M9017 at the top right. OSC SERVER reads `PORT 9017` and
    `UDP · TCP SLIP · OSCQUERY · …`.
 2. TRY · SEND: ADDRESS `/faders/1/level`, VALUE empty, TRY: the level shows. MONITOR: an IN row (`read 1`) and an OUT
    row.
