@@ -22,6 +22,7 @@
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The model number: the port it works on (user, 2026-12-17: "if it opperates on a port use that number"). */
 const MODEL = 'M9017';
@@ -34,9 +35,6 @@ const MONITOR_POLL_MILLISECONDS = 300;
 /** The rows kept on the strip (the TAP keeps five minutes). Why: the page must stay small. */
 const STRIP_ROWS = 400;
 
-/** Escapes text for HTML (HyperText Markup Language). Why: addresses and values from the network go into the page. */
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /** One subscriber, as GET /api/osc gives it (the wire's names). */
 interface Subscriber { peer: string; to: string | null; pattern: string; sent: number; for_s: number; left_s: number | null }
@@ -176,7 +174,7 @@ export class OscView {
   /** Shows answers on the TRY strip. */
   private answer(rows: [string, string, boolean?][]): void {
     this.find('[data-osc-answer]').innerHTML = rows.map(([address, value, bad]) =>
-      `<div class="osc-r${bad ? ' osc-bad' : ''}"><span class="osc-a">${escapeHtml(address)}</span><span class="snmp-v">${escapeHtml(value)}</span></div>`).join('');
+      `<div class="osc-r${bad ? ' osc-bad' : ''}"><span class="osc-a">${escapeMarkup(address)}</span><span class="snmp-v">${escapeMarkup(value)}</span></div>`).join('');
   }
 
   /** TRY: the message run on the tree; its answers shown. */
@@ -236,8 +234,8 @@ export class OscView {
       ['ADDRESSES', status.addresses], ['IN', status.in], ['OUT', status.out], ['BAD', status.bad], ['TCP', status.tcp], ['LATER', status.waiting],
     ].map(([name, count]) => `<span><b>${count}</b> ${name}</span>`).join('');
     this.find('[data-osc-subs]').innerHTML = status.subscribers.length
-      ? status.subscribers.map((subscriber, subscriberIndex) => `<div class="osc-r"><span class="osc-a">${escapeHtml(subscriber.to ?? subscriber.peer)}</span>`
-        + `<span class="snmp-v">${escapeHtml(subscriber.pattern)} · ${subscriber.sent}${subscriber.left_s != null ? ` · ${subscriber.left_s} S` : ''}</span>`
+      ? status.subscribers.map((subscriber, subscriberIndex) => `<div class="osc-r"><span class="osc-a">${escapeMarkup(subscriber.to ?? subscriber.peer)}</span>`
+        + `<span class="snmp-v">${escapeMarkup(subscriber.pattern)} · ${subscriber.sent}${subscriber.left_s != null ? ` · ${subscriber.left_s} S` : ''}</span>`
         + `<button type="button" class="dv-x" data-osc-drop="${subscriberIndex}" title="Stop its changes">×</button></div>`).join('')
       : '<div class="osc-r osc-none">NONE: A CLIENT SENDS /wbs/subscribe</div>';
     this.find('[data-osc-log]').textContent = status.events.slice(0, 6).map((event) => event.msg).join('\n');
@@ -266,13 +264,13 @@ export class OscView {
     if (atEnd) strip.scrollTop = strip.scrollHeight;
   }
 
-  /** One row of the strip as HTML. */
+  /** One row of the strip as HTML (HyperText Markup Language). */
   private row(row: Row): string {
     const time = new Date(row.t * 1000);
     const clock = `${time.toLocaleTimeString([], { hour12: false })}.${String(time.getMilliseconds()).padStart(3, '0')}`;
     const bad = /refused|error|no such|CONTROL is off/i.test(row.did) || row.addr === '/wbs/error';
-    return `<div class="osc-m osc-${row.dir}${bad ? ' osc-bad' : ''}" title="${escapeHtml(row.peer)}"><span class="osc-t">${clock}</span><span class="osc-d">${row.dir === 'in' ? 'IN' : 'OUT'}</span>`
-      + `<span class="osc-a">${escapeHtml(row.addr)}</span><span class="snmp-v">${escapeHtml(row.args)}</span><span class="osc-did">${escapeHtml(row.did)}</span></div>`;
+    return `<div class="osc-m osc-${row.dir}${bad ? ' osc-bad' : ''}" title="${escapeMarkup(row.peer)}"><span class="osc-t">${clock}</span><span class="osc-d">${row.dir === 'in' ? 'IN' : 'OUT'}</span>`
+      + `<span class="osc-a">${escapeMarkup(row.addr)}</span><span class="snmp-v">${escapeMarkup(row.args)}</span><span class="osc-did">${escapeMarkup(row.did)}</span></div>`;
   }
 
   /** Gives what a control here is on the TAP. Why: the card that a resting pointer opens shows it. */
