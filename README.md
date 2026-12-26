@@ -385,6 +385,14 @@ install it alone.
 The Linux build is the proven build. The Windows and macOS builds are developer previews. The Full node install profile opens UDP
 (User Datagram Protocol) and TCP (Transmission Control Protocol) port 9017 in the firewall.
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Apache 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The OSC specification and its examples are © the

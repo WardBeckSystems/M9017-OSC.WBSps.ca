@@ -44,3 +44,11 @@ answers.
 6. An OSCQuery browser (or `dns-sd -B _oscjson._tcp`) finds `WBS OSC <host>` while the profile announces.
 
 Last test by hand: not recorded.
+
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
