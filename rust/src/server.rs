@@ -23,6 +23,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use wbs_common::guard::{self, Verdict};
 use wbs_common::limit::{ConnectionLimit, IDLE_TIMEOUT, MAXIMUM_CONNECTIONS};
+use wbs_common::response::Response;
 use wbs_common::request::{self, HeadError};
 
 /// The biggest packet taken (bytes).
@@ -289,10 +290,7 @@ pub fn serve_tcp(listener: TcpListener) {
 
 /// `serve_tcp` with the silence after which a connection is closed. Why: the test does not wait ten minutes.
 pub(crate) fn serve_tcp_with(listener: TcpListener, idle: Duration) {
-    let limit = ConnectionLimit::new("OSC", MAXIMUM_CONNECTIONS);
-    for stream in listener.incoming().flatten() {
-        limit.spawn("osc-conn", move || connection(stream, idle));
-    }
+    ConnectionLimit::new("OSC", MAXIMUM_CONNECTIONS).serve(listener, "osc-conn", move |stream| connection(stream, idle));
 }
 
 /// The reads of an OSC connection: a silence as long as its read timeout ends it, unless it is subscribed. Why: a
@@ -374,17 +372,6 @@ fn connection(stream: TcpStream, idle: Duration) {
 
 // ── OSCQuery (HTTP (HyperText Transfer Protocol) on the TCP port) ────────────────────────────────────────────────────
 
-fn reason(status: u16) -> &'static str {
-    match status {
-        200 => "OK",
-        204 => "No Content",
-        403 => "Forbidden",
-        404 => "Not Found",
-        405 => "Method Not Allowed",
-        _ => "Error",
-    }
-}
-
 /// The guard's answer for one request: the Host is checked with or without an Origin (Tap #72). `local` is the address
 /// the caller reached.
 fn verdict(method: &str, origin: Option<&str>, host: Option<&str>, local: &str) -> Verdict {
@@ -392,19 +379,13 @@ fn verdict(method: &str, origin: Option<&str>, host: Option<&str>, local: &str) 
 }
 
 fn write(stream: &mut TcpStream, cors: &[(String, String)], status: u16, content_type: &str, body: &str, head_only: bool, keep: bool) -> bool {
-    let cors: String = cors.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
-    let head = format!(
-        "HTTP/1.1 {status} {}\r\n{cors}Content-Type: {content_type}\r\nContent-Length: {}\r\nServer: WBS-OSC/{}\r\nConnection: {}\r\n\r\n",
-        reason(status),
-        body.len(),
-        env!("CARGO_PKG_VERSION"),
-        if keep { "keep-alive" } else { "close" }
-    );
-    stream
-        .write_all(head.as_bytes())
-        .and_then(|_| if head_only { Ok(()) } else { stream.write_all(body.as_bytes()) })
-        .and_then(|_| stream.flush())
-        .is_ok()
+    Response::new(status)
+        .headers(cors)
+        .header("Content-Type", content_type)
+        .header("Content-Length", body.len())
+        .header("Server", concat!("WBS-OSC/", env!("CARGO_PKG_VERSION")))
+        .header("Connection", if keep { "keep-alive" } else { "close" })
+        .send(stream, if head_only { b"" } else { body.as_bytes() })
 }
 
 fn http(stream: TcpStream, far: &SocketAddr, local: &str) {
