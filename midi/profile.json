@@ -32,12 +32,198 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
           "path": "osc/control",
           "kind": "bool"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M9017/udp",
+          "label": "UDP 9017",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M9017/tcp",
+          "label": "TCP 9017",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M9017/decode",
+          "label": "OSC DECODE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M9017/later",
+          "label": "BUNDLE SCHEDULE",
+          "role": "delay",
+          "parameters": []
+        },
+        {
+          "name": "M9017/try",
+          "label": "TRY",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M9017/dispatch",
+          "label": "ADDRESS DISPATCH",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M9017/access",
+          "label": "CONTROL ACCESS",
+          "role": "switch",
+          "parameters": [
+            "osc/control"
+          ]
+        },
+        {
+          "name": "M9017/registry",
+          "label": "PARAMETER REGISTRY",
+          "role": "store",
+          "parameters": []
+        },
+        {
+          "name": "M9017/subscribers",
+          "label": "SUBSCRIBERS",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M9017/oscquery",
+          "label": "OSCQUERY JSON",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M9017/reply",
+          "label": "REPLIES AND EVENTS",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M9017/send",
+          "label": "SEND TO A DEVICE",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M9017/monitor",
+          "label": "MONITOR ROWS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M9017/announce",
+          "label": "BONJOUR",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M9017/udp",
+          "destination": "M9017/decode",
+          "control": false
+        },
+        {
+          "source": "M9017/tcp",
+          "destination": "M9017/decode",
+          "control": false
+        },
+        {
+          "source": "M9017/decode",
+          "destination": "M9017/later",
+          "control": false
+        },
+        {
+          "source": "M9017/later",
+          "destination": "M9017/dispatch",
+          "control": false
+        },
+        {
+          "source": "M9017/decode",
+          "destination": "M9017/dispatch",
+          "control": false
+        },
+        {
+          "source": "M9017/try",
+          "destination": "M9017/dispatch",
+          "control": false
+        },
+        {
+          "source": "M9017/dispatch",
+          "destination": "M9017/access",
+          "control": false
+        },
+        {
+          "source": "M9017/access",
+          "destination": "M9017/registry",
+          "control": false
+        },
+        {
+          "source": "M9017/registry",
+          "destination": "M9017/dispatch",
+          "control": false
+        },
+        {
+          "source": "M9017/dispatch",
+          "destination": "M9017/reply",
+          "control": false
+        },
+        {
+          "source": "M9017/tcp",
+          "destination": "M9017/oscquery",
+          "control": false
+        },
+        {
+          "source": "M9017/registry",
+          "destination": "M9017/oscquery",
+          "control": false
+        },
+        {
+          "source": "M9017/registry",
+          "destination": "M9017/subscribers",
+          "control": false
+        },
+        {
+          "source": "M9017/subscribers",
+          "destination": "M9017/reply",
+          "control": false
+        },
+        {
+          "source": "M9017/dispatch",
+          "destination": "M9017/monitor",
+          "control": false
+        },
+        {
+          "source": "M9017/reply",
+          "destination": "M9017/monitor",
+          "control": false
+        },
+        {
+          "source": "M9017/send",
+          "destination": "M9017/monitor",
+          "control": false
+        },
+        {
+          "source": "M9017/dispatch",
+          "destination": "M9017/subscribers",
+          "control": true
+        },
+        {
+          "source": "M9017/udp",
+          "destination": "M9017/announce",
+          "control": true
         }
       ]
     }

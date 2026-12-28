@@ -1,5 +1,51 @@
 # M9017 OSC
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M9017 OSC Server, Try and Send, Monitor
+
+```mermaid
+flowchart LR
+    M9017__udp(["UDP 9017"])
+    M9017__tcp(["TCP 9017"])
+    M9017__decode["OSC DECODE"]
+    M9017__later["BUNDLE SCHEDULE"]
+    M9017__try(["TRY"])
+    M9017__dispatch["ADDRESS DISPATCH"]
+    M9017__access{{"CONTROL ACCESS"}}
+    M9017__registry[("PARAMETER REGISTRY")]
+    M9017__subscribers>"SUBSCRIBERS"]
+    M9017__oscquery["OSCQUERY JSON"]
+    M9017__reply(["REPLIES AND EVENTS"])
+    M9017__send(["SEND TO A DEVICE"])
+    M9017__monitor>"MONITOR ROWS"]
+    M9017__announce(["BONJOUR"])
+    M9017__udp --> M9017__decode
+    M9017__tcp --> M9017__decode
+    M9017__decode --> M9017__later
+    M9017__later --> M9017__dispatch
+    M9017__decode --> M9017__dispatch
+    M9017__try --> M9017__dispatch
+    M9017__dispatch --> M9017__access
+    M9017__access --> M9017__registry
+    M9017__registry --> M9017__dispatch
+    M9017__dispatch --> M9017__reply
+    M9017__tcp --> M9017__oscquery
+    M9017__registry --> M9017__oscquery
+    M9017__registry --> M9017__subscribers
+    M9017__subscribers --> M9017__reply
+    M9017__dispatch --> M9017__monitor
+    M9017__reply --> M9017__monitor
+    M9017__send --> M9017__monitor
+    M9017__dispatch -.-> M9017__subscribers
+    M9017__udp -.-> M9017__announce
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

@@ -1,0 +1,187 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M9017",
+   "title": "OSC Server, Try and Send, Monitor",
+   "plugin": "osc",
+   "source": [
+    "rust/src/lib.rs",
+    "rust/src/plugin.rs",
+    "rust/src/server.rs",
+    "rust/src/osc.rs",
+    "rust/src/tree.rs",
+    "rust/src/subs.rs"
+   ],
+   "blocks": [
+    {
+     "id": "udp",
+     "label": "UDP 9017",
+     "role": "input",
+     "does": "One packet a datagram up to 65507 bytes; loopback only unless the profile opens the network"
+    },
+    {
+     "id": "tcp",
+     "label": "TCP 9017",
+     "role": "input",
+     "does": "First byte picks OSC 1.1 SLIP, OSC 1.0 size frames or HTTP; limited connections, idle ones closed unless subscribed"
+    },
+    {
+     "id": "decode",
+     "label": "OSC DECODE",
+     "role": "processor",
+     "does": "Messages and bundles; a refused packet answers /wbs/error"
+    },
+    {
+     "id": "later",
+     "label": "BUNDLE SCHEDULE",
+     "role": "delay",
+     "does": "A future time tag waits: at most 256 bundles, at most 1 hour ahead"
+    },
+    {
+     "id": "try",
+     "label": "TRY",
+     "role": "input",
+     "does": "POST /api/osc message: dispatched as if a client sent it"
+    },
+    {
+     "id": "dispatch",
+     "label": "ADDRESS DISPATCH",
+     "role": "processor",
+     "does": "'/' plus the parameter path, patterns with //; at most 512 parameters set or read; /wbs service methods"
+    },
+    {
+     "id": "access",
+     "label": "CONTROL ACCESS",
+     "role": "switch",
+     "does": "Sets and fires need CONTROL on and a sender WBS_CONTROL_PEERS allows; no token",
+     "parameters": [
+      "osc/control"
+     ]
+    },
+    {
+     "id": "registry",
+     "label": "PARAMETER REGISTRY",
+     "role": "store",
+     "does": "The Tap's parameters: read, set, fired"
+    },
+    {
+     "id": "subscribers",
+     "label": "SUBSCRIBERS",
+     "role": "detector",
+     "does": "Changes read every 50 ms for at most 16 patterns; a UDP lease lasts 60 s"
+    },
+    {
+     "id": "oscquery",
+     "label": "OSCQUERY JSON",
+     "role": "processor",
+     "does": "GET of the tree and HOST_INFO over HTTP, Tap web-origin guard"
+    },
+    {
+     "id": "reply",
+     "label": "REPLIES AND EVENTS",
+     "role": "output",
+     "does": "Bundles of at most 1200 bytes; UDP held to 256 KiB a second per non-loopback address"
+    },
+    {
+     "id": "send",
+     "label": "SEND TO A DEVICE",
+     "role": "output",
+     "does": "POST send: own socket, answers within 300 ms shown, never dispatched"
+    },
+    {
+     "id": "monitor",
+     "label": "MONITOR ROWS",
+     "role": "meter",
+     "does": "At most 2000 rows and 5 minutes; first look gets 200"
+    },
+    {
+     "id": "announce",
+     "label": "BONJOUR",
+     "role": "output",
+     "does": "_osc._udp and _oscjson._tcp when served on the network"
+    }
+   ],
+   "connections": [
+    [
+     "udp",
+     "decode"
+    ],
+    [
+     "tcp",
+     "decode"
+    ],
+    [
+     "decode",
+     "later"
+    ],
+    [
+     "later",
+     "dispatch"
+    ],
+    [
+     "decode",
+     "dispatch"
+    ],
+    [
+     "try",
+     "dispatch"
+    ],
+    [
+     "dispatch",
+     "access"
+    ],
+    [
+     "access",
+     "registry"
+    ],
+    [
+     "registry",
+     "dispatch"
+    ],
+    [
+     "dispatch",
+     "reply"
+    ],
+    [
+     "tcp",
+     "oscquery"
+    ],
+    [
+     "registry",
+     "oscquery"
+    ],
+    [
+     "registry",
+     "subscribers"
+    ],
+    [
+     "subscribers",
+     "reply"
+    ],
+    [
+     "dispatch",
+     "monitor"
+    ],
+    [
+     "reply",
+     "monitor"
+    ],
+    [
+     "send",
+     "monitor"
+    ],
+    [
+     "dispatch",
+     "subscribers",
+     "control"
+    ],
+    [
+     "udp",
+     "announce",
+     "control"
+    ]
+   ]
+  }
+ ]
+}
