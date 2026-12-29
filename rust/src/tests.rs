@@ -55,7 +55,7 @@ fn the_specification_examples_byte_for_byte() {
 /// (`spec/OpenSoundControl.org`).
 #[test]
 fn the_specification_page_itself_when_it_is_checked_out() {
-    let page = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/OpenSoundControl.org/spec-1_0-examples.md");
+    let page = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/SUB MODULE - OpenSoundControl.org/spec-1_0-examples.md");
     let Ok(text) = std::fs::read_to_string(&page) else {
         eprintln!("spec/OpenSoundControl.org is not checked out: the bytes above stand in for it");
         return;

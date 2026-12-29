@@ -1,5 +1,5 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
-/* OSC in CONTROL (OSC.WBSps.ca/web): the OSC SERVER, TRY · SEND and MONITOR modules, laid out as the MIDI ones, the
+/* OSC in CONTROL (SUB MODULE - OSC.WBSps.ca/web): the OSC SERVER, TRY · SEND and MONITOR modules, laid out as the MIDI ones, the
    answers and the messages on the paper strip the SNMP tree uses, theme tokens */
 .osc-bay { display: flex; flex: none; }
 .routing-unit .osc-bay { display: contents; }

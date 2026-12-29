@@ -1,3 +1,3 @@
 [submodule "spec/OpenSoundControl.org"]
-	path = spec/OpenSoundControl.org
+	path = spec/SUB MODULE - OpenSoundControl.org
 	url = https://github.com/CNMAT/OpenSoundControl.org.git
