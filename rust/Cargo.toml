@@ -1,7 +1,7 @@
 [package]
 name = "wbs-osc"
 description = "OSC (the XTM's CONTROL → OSC): Open Sound Control 1.0 and 1.1 as one more protocol of the Tap's tree: every NMOS IS-12 parameter an OSC address on UDP and TCP :9017 (SLIP or size-framed), patterns, bundles with time tags, subscriptions, and OSCQuery"
-version = "26.12.22"
+version = "26.12.30"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
