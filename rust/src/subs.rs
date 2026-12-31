@@ -133,7 +133,9 @@ fn start_pump() {
     static ON: OnceLock<()> = OnceLock::new();
     ON.get_or_init(|| {
         let revision = params::since(u64::MAX).0;
-        std::thread::Builder::new().name("osc-subs".into()).spawn(move || pump(revision)).ok();
+        // (the size of the tree too: a parameter that joins right after /wbs/subscribed must be told)
+        let counted = params::count();
+        std::thread::Builder::new().name("osc-subs".into()).spawn(move || pump(revision, counted)).ok();
     });
 }
 
@@ -159,9 +161,24 @@ pub fn bundles(messages: Vec<Message>) -> Vec<Vec<u8>> {
     out
 }
 
-fn pump(mut revision: u64) {
-    // the count of the registry at the last look, and the size of the tree then
-    let mut counted = params::count();
+/// Tells every subscriber one time, with the new size, when the tree grew since `counted` (the registry only grows):
+/// the subscriber then lists again what it wants.
+///
+/// Why: XTM (Ward-Beck XTM console) issue 260: the same notice that RPC (Remote Procedure Call) and IS-12 give.
+fn tell_growth(counted: &mut usize) {
+    if params::count() == *counted {
+        return;
+    }
+    *counted = params::count();
+    let grown = Message::new("/wbs/list/changed", vec![osc::Argument::Int(params::served().len() as i32)]).encode();
+    let targets: Vec<(Peer, Option<std::net::SocketAddr>)> = lock(list()).iter().map(|subscriber| (subscriber.peer.clone(), subscriber.to)).collect();
+    for (peer, to) in targets {
+        server::send(&peer, to, &grown);
+    }
+}
+
+/// `counted`: the count of the registry at the last look.
+fn pump(mut revision: u64, mut counted: usize) {
     loop {
         std::thread::sleep(TICK);
         {
@@ -177,22 +194,14 @@ fn pump(mut revision: u64) {
         // The revision is taken BEFORE the count: a subscriber added after the count, whose first change came before
         // this line, would else be skipped (the subscriber never heard it; Tap release gate 26.12.19).
         let idle_revision = params::since(u64::MAX).0;
+        let idle_counted = params::count();
         if count() == 0 {
             revision = idle_revision;
-            counted = params::count();
+            counted = idle_counted;
             continue;
         }
         params::want();
-        // The tree grew (the registry only grows): every subscriber is told one time, with the new size, and lists
-        // again what it wants (XTM (Ward-Beck XTM console) issue 260: the same notice that RPC (Remote Procedure Call) and IS-12 give).
-        if params::count() != counted {
-            counted = params::count();
-            let grown = Message::new("/wbs/list/changed", vec![osc::Argument::Int(params::served().len() as i32)]).encode();
-            let targets: Vec<(Peer, Option<std::net::SocketAddr>)> = lock(list()).iter().map(|subscriber| (subscriber.peer.clone(), subscriber.to)).collect();
-            for (peer, to) in targets {
-                server::send(&peer, to, &grown);
-            }
-        }
+        tell_growth(&mut counted);
         // only what the tree holds: never a control protocol's own parameter
         let (now_revision, changed) = params::since_served(revision);
         revision = now_revision;
