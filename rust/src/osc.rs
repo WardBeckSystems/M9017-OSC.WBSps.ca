@@ -418,72 +418,115 @@ pub fn is_literal(pattern: &str) -> bool {
     !pattern.contains(['?', '*', '[', ']', '{', '}']) && !pattern.contains("//")
 }
 
+/// The longest address pattern, in bytes. Why: a pattern is matched against every address of the Tap.
+pub const LONGEST_PATTERN: usize = 1024;
+
 /// Tells if the address pattern `pattern` matches the address `address` (both start with '/').
 ///
 /// OSC 1.0: the same number of parts, each part matched by its pattern. OSC 1.1: `//` matches any number of
 /// containers (none included), so "//level" matches "/faders/3/level".
+///
+/// A pattern longer than LONGEST_PATTERN matches nothing.
 pub fn matches(pattern: &str, address: &str) -> bool {
+    if pattern.len() > LONGEST_PATTERN {
+        return false;
+    }
     let (Some(pattern_rest), Some(address_rest)) = (pattern.strip_prefix('/'), address.strip_prefix('/')) else { return false };
     let pattern_parts: Vec<&str> = pattern_rest.split('/').collect();
     let address_parts: Vec<&str> = address_rest.split('/').collect();
     parts(&pattern_parts, &address_parts)
 }
 
+/// Matches the parts of a pattern against the parts of an address, in one pass over the pattern: `open` holds, for each
+/// number of address parts, if the pattern so far can match exactly that many.
+///
+/// Why: a match that tries each length and goes back takes a time that doubles with each `*` or `//`, and a pattern
+/// comes from any sender on the network.
 fn parts(pattern_parts: &[&str], address_parts: &[&str]) -> bool {
-    match pattern_parts.split_first() {
-        None => address_parts.is_empty(),
+    let mut open = vec![false; address_parts.len() + 1];
+    open[0] = true;
+    for (index, pattern_part) in pattern_parts.iter().enumerate() {
         // an empty part: `//` (or a leading one): any number of containers, then the rest
-        Some((first, rest)) if first.is_empty() && !rest.is_empty() => {
-            (0..=address_parts.len()).any(|skipped| parts(rest, &address_parts[skipped..]))
+        if pattern_part.is_empty() && index + 1 < pattern_parts.len() {
+            open_to_the_end(&mut open);
+            continue;
         }
-        Some((first, rest)) => match address_parts.split_first() {
-            Some((address_part, address_rest)) => part(first.as_bytes(), address_part.as_bytes()) && parts(rest, address_rest),
-            None => false,
-        },
+        for matched in (0..address_parts.len()).rev() {
+            open[matched + 1] = open[matched] && part(pattern_part.as_bytes(), address_parts[matched].as_bytes());
+        }
+        open[0] = false;
+    }
+    open[address_parts.len()]
+}
+
+/// Opens every place after the first open one. Why: a `*` and a `//` match any length, none included.
+fn open_to_the_end(open: &mut [bool]) {
+    if let Some(first) = open.iter().position(|is_open| *is_open) {
+        open[first..].fill(true);
     }
 }
 
-/// One part of a pattern against one part of an address.
+/// One part of a pattern against one part of an address. `open` holds, for each length of the text, if the pattern so
+/// far can match exactly that much of it.
 pub fn part(pattern: &[u8], text: &[u8]) -> bool {
-    match pattern.first() {
-        None => text.is_empty(),
-        Some(b'*') => {
-            let rest = &pattern[1..];
-            (0..=text.len()).any(|skipped| part(rest, &text[skipped..]))
-        }
-        Some(b'?') => !text.is_empty() && part(&pattern[1..], &text[1..]),
-        Some(b'[') => {
-            let Some(close) = pattern.iter().position(|byte| *byte == b']') else { return false };
-            let Some(&character) = text.first() else { return false };
-            let mut set = &pattern[1..close];
-            let negate = set.first() == Some(&b'!');
-            if negate {
-                set = &set[1..];
-            }
-            let mut hit = false;
-            let mut set_index = 0;
-            while set_index < set.len() {
-                // a minus between two characters is a range; at the end it is itself
-                if set_index + 2 < set.len() && set[set_index + 1] == b'-' {
-                    let (low, high) = (set[set_index].min(set[set_index + 2]), set[set_index].max(set[set_index + 2]));
-                    hit |= (low..=high).contains(&character);
-                    set_index += 3;
-                } else {
-                    hit |= set[set_index] == character;
-                    set_index += 1;
+    let mut open = vec![false; text.len() + 1];
+    open[0] = true;
+    let mut pattern = pattern;
+    while let Some(&symbol) = pattern.first() {
+        let mut used = 1;
+        match symbol {
+            b'*' => open_to_the_end(&mut open),
+            b'{' => {
+                let Some(close) = pattern.iter().position(|byte| *byte == b'}') else { return false };
+                let before = std::mem::replace(&mut open, vec![false; text.len() + 1]);
+                for alternative in pattern[1..close].split(|byte| *byte == b',') {
+                    for start in 0..=text.len() {
+                        if before[start] && text[start..].starts_with(alternative) {
+                            open[start + alternative.len()] = true;
+                        }
+                    }
                 }
+                used = close + 1;
             }
-            hit != negate && part(&pattern[close + 1..], &text[1..])
+            _ => {
+                let mut set = None;
+                if symbol == b'[' {
+                    let Some(close) = pattern.iter().position(|byte| *byte == b']') else { return false };
+                    set = Some(&pattern[1..close]);
+                    used = close + 1;
+                }
+                for start in (0..text.len()).rev() {
+                    let character = text[start];
+                    open[start + 1] = open[start] && set.map_or(symbol == b'?' || symbol == character, |set| in_set(set, character));
+                }
+                open[0] = false;
+            }
         }
-        Some(b'{') => {
-            let Some(close) = pattern.iter().position(|byte| *byte == b'}') else { return false };
-            let rest = &pattern[close + 1..];
-            pattern[1..close]
-                .split(|byte| *byte == b',')
-                .any(|alternative| text.starts_with(alternative) && part(rest, &text[alternative.len()..]))
+        if !open.contains(&true) {
+            return false;
         }
-        Some(&character) => text.first() == Some(&character) && part(&pattern[1..], &text[1..]),
+        pattern = &pattern[used..];
     }
+    open[text.len()]
+}
+
+/// Tells if `character` is in the set of a `[…]`: single characters and ranges, the opposite after a `!`.
+fn in_set(set: &[u8], character: u8) -> bool {
+    let (negate, set) = set.strip_prefix(b"!").map_or((false, set), |rest| (true, rest));
+    let mut hit = false;
+    let mut set_index = 0;
+    while set_index < set.len() {
+        // a minus between two characters is a range; at the end it is itself
+        if set_index + 2 < set.len() && set[set_index + 1] == b'-' {
+            let (low, high) = (set[set_index].min(set[set_index + 2]), set[set_index].max(set[set_index + 2]));
+            hit |= (low..=high).contains(&character);
+            set_index += 3;
+        } else {
+            hit |= set[set_index] == character;
+            set_index += 1;
+        }
+    }
+    hit != negate
 }
 
 /// A name that a container or method may have: printable ASCII but none of ' ' # * , / ? [ ] { } (OSC 1.0).

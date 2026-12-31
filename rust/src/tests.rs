@@ -158,6 +158,29 @@ fn patterns_as_the_specification_says() {
     assert!(valid_name("level") && !valid_name("le vel") && !valid_name("a*"));
 }
 
+/// The monitor keeps the start of a long text only.
+#[test]
+fn a_long_text_is_cut_in_the_monitor() {
+    let long = "é".repeat(30_000);
+    let peer = crate::tree::Peer::Udp("192.0.2.77:9".parse().unwrap());
+    crate::log_in(&peer, &long, &long, "nothing");
+    let row = crate::state().rows.iter().rev().find(|row| row["peer"].as_str().is_some_and(|peer| peer.contains("192.0.2.77"))).cloned().unwrap();
+    assert!(row.to_string().len() < 3_000, "{} bytes", row.to_string().len());
+}
+
+/// A pattern of many stars, or of many empty parts, takes no longer than another one, and a very long one matches
+/// nothing.
+#[test]
+fn a_pattern_of_many_stars_is_quick() {
+    let started = std::time::Instant::now();
+    let address = format!("/{}", "a".repeat(60));
+    assert!(!matches(&format!("/{}b", "*a".repeat(30)), &address));
+    assert!(matches(&format!("/{}", "*a".repeat(30)), &address));
+    assert!(!matches(&format!("/{}/b", "/a/".repeat(20)), &"/a".repeat(40)));
+    assert!(!matches(&format!("/{}", "*".repeat(60_000)), "/a"), "too long");
+    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+}
+
 #[test]
 fn slip_frames_across_reads() {
     let packet = vec![b'/', slip::END, slip::ESCAPE, 0, 1, 2, 3, 4];

@@ -127,13 +127,22 @@ pub(crate) fn event(message: String) {
     }
 }
 
+/// The longest text of one field of the monitor, in characters.
+const LONGEST_FIELD: usize = 400;
+
+/// Gives a text for the monitor, cut at LONGEST_FIELD. Why: the monitor keeps 2000 rows, and one packet can hold 65
+/// kilobytes of text.
+pub(crate) fn clip(text: &str) -> String {
+    text.char_indices().nth(LONGEST_FIELD).map_or_else(|| text.to_string(), |(end, _)| format!("{}…", &text[..end]))
+}
+
 fn row(current: &mut State, direction: &str, peer: &Peer, address: &str, arguments: &str, did: &str) {
     let now = now_seconds();
     current.sequence += 1;
     if current.paused {
         return;
     }
-    current.rows.push_back(json!({"n": current.sequence, "t": now, "dir": direction, "peer": peer.text(), "addr": address, "args": arguments, "did": did}));
+    current.rows.push_back(json!({"n": current.sequence, "t": now, "dir": direction, "peer": peer.text(), "addr": clip(address), "args": clip(arguments), "did": clip(did)}));
     while current.rows.len() > ROWS || current.rows.front().is_some_and(|oldest| now - oldest["t"].as_f64().unwrap_or(now) > ROW_AGE) {
         current.rows.pop_front();
     }
