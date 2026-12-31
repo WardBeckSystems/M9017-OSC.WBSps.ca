@@ -112,8 +112,34 @@ pub fn send_to(to: SocketAddr, message: &Message) -> Result<usize, String> {
     socket.send_to(&message.encode(), to).map_err(|send_error| format!("{to}: {send_error}"))
 }
 
-/// Sends `message` to `to` from a socket of its own (not the OSC port), and gives what comes back within 300
-/// milliseconds.
+/// The longest time that `send_alone` waits, and the most answers that it takes. Why: a device that keeps sending held
+/// the request of the page for ever.
+const LONGEST_WAIT: Duration = Duration::from_secs(1);
+const MOST_ANSWERS: usize = 64;
+
+/// The most questions in one packet. Why: each one reads the list of all parameters, and a packet has room for
+/// thousands. The sets of a scene are no questions; they have no such limit.
+const MOST_QUESTIONS: usize = 256;
+
+/// Counts the messages of `packet` that ask for something: a read (no argument) or a service (/wbs/…).
+fn questions(packet: &Packet) -> usize {
+    match packet {
+        Packet::Message(message) => usize::from(message.arguments.is_empty() || message.address.starts_with(tree::SERVICE)),
+        Packet::Bundle(bundle) => bundle.content.iter().map(questions).sum(),
+    }
+}
+
+/// Decodes a packet, and refuses one with more than MOST_QUESTIONS.
+fn decoded(bytes: &[u8]) -> Result<Packet, String> {
+    let packet = Packet::decode(bytes)?;
+    match questions(&packet) {
+        count if count > MOST_QUESTIONS => Err(format!("{count} questions in one bundle: at most {MOST_QUESTIONS}")),
+        _ => Ok(packet),
+    }
+}
+
+/// Sends `message` to `to` from a socket of its own (not the OSC port), and gives what comes back until 300
+/// milliseconds are silent (at most MOST_ANSWERS, and at most LONGEST_WAIT).
 ///
 /// Why: the answers to a SEND are shown, never dispatched. Sent from the OSC port, the other side's answers would come
 /// in as commands and be answered again: two Taps would echo each other (user, 2026-12-17: "control protocols only
@@ -124,8 +150,10 @@ pub fn send_alone(to: SocketAddr, message: &Message) -> Result<(usize, Vec<Messa
     let _ = socket.set_read_timeout(Some(std::time::Duration::from_millis(300)));
     let mut back = Vec::new();
     let mut buffer = vec![0u8; 65_536];
-    while let Ok((length, from)) = socket.recv_from(&mut buffer) {
-        if from.ip() != to.ip() || back.len() >= 64 {
+    let started = std::time::Instant::now();
+    while back.len() < MOST_ANSWERS && started.elapsed() < LONGEST_WAIT {
+        let Ok((length, from)) = socket.recv_from(&mut buffer) else { break };
+        if from.ip() != to.ip() {
             continue;
         }
         if let Ok(Packet::Message(reply)) = Packet::decode(&buffer[..length]) {
@@ -138,7 +166,7 @@ pub fn send_alone(to: SocketAddr, message: &Message) -> Result<(usize, Vec<Messa
 /// One packet taken in: decoded, dispatched now or kept for its time, its answers sent back.
 pub fn packet(peer: &Peer, bytes: &[u8]) {
     PACKETS.fetch_add(1, Ordering::Relaxed);
-    match Packet::decode(bytes) {
+    match decoded(bytes) {
         Ok(packet) => run(peer, packet, 0),
         Err(why) => {
             BAD.fetch_add(1, Ordering::Relaxed);
@@ -247,7 +275,8 @@ fn timer() {
             Some(seconds_left) if seconds_left <= 0.0 => {
                 let soonest = queue.pop().expect("peeked");
                 drop(queue);
-                run(&soonest.peer, soonest.packet, 1);
+                // Why: a plugin that fails must not end the timer of every other bundle
+                wbs_common::guard(|| run(&soonest.peer, soonest.packet, 1));
                 queue = lock(heap);
             }
             Some(seconds_left) => {
@@ -273,7 +302,10 @@ pub fn serve_udp(socket: UdpSocket) {
     let mut buffer = vec![0u8; MAXIMUM_PACKET];
     loop {
         match receiver.recv_from(&mut buffer) {
-            Ok((byte_count, from)) => packet(&Peer::Udp(from), &buffer[..byte_count]),
+            // Why: a plugin that fails must not end the port
+            Ok((byte_count, from)) => {
+                wbs_common::guard(|| packet(&Peer::Udp(from), &buffer[..byte_count]));
+            }
             Err(receive_error) if receive_error.kind() == std::io::ErrorKind::Interrupted => {}
             // a "port unreachable" from a sender gone (Windows reports it here): keep on
             Err(_) => std::thread::sleep(Duration::from_millis(2)),
@@ -429,5 +461,39 @@ fn http(stream: TcpStream, far: &SocketAddr, local: &str) {
         if !ok || !keep {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A device that never stops sending does not hold the caller.
+    #[test]
+    fn a_device_that_keeps_sending_does_not_hold_the_caller() {
+        let device = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let address = device.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let Ok((_, from)) = device.recv_from(&mut [0u8; 1024]) else { return };
+            for _ in 0..100 {
+                let _ = device.send_to(&Message::new("/again", Vec::new()).encode(), from);
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        let started = std::time::Instant::now();
+        let (_, back) = send_alone(address, &Message::new("/ask", Vec::new())).unwrap();
+        assert!(!back.is_empty() && started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    }
+
+    /// A bundle of very many questions is refused; as many sets are taken.
+    #[test]
+    fn a_bundle_has_a_limit_of_questions() {
+        let bundle = |message: Message| {
+            let inner = Packet::Bundle(osc::Bundle { time: osc::IMMEDIATELY, content: vec![Packet::Message(message); 300] });
+            Packet::Bundle(osc::Bundle { time: osc::IMMEDIATELY, content: vec![inner] }).encode()
+        };
+        assert!(decoded(&bundle(Message::new("/wbs/list", vec![osc::Argument::String("/*".into())]))).unwrap_err().contains("questions"));
+        assert!(decoded(&bundle(Message::new("/faders", Vec::new()))).is_err());
+        assert!(decoded(&bundle(Message::new("/faders/1", vec![osc::Argument::Float(0.5)]))).is_ok());
     }
 }
