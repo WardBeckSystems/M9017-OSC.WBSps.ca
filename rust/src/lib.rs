@@ -241,10 +241,22 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     }]
 }
 
+/// The count of the addresses of the tree: the parameters that a control protocol serves, counted again only when the
+/// registry grew. Why: the page polls the status, and the number must be the tree's (never with a protocol's own).
+fn served_count() -> usize {
+    static COUNTED: Mutex<(usize, usize)> = Mutex::new((usize::MAX, 0));
+    let mut counted = COUNTED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let registry_count = wbs_plugin::params::count();
+    if counted.0 != registry_count {
+        *counted = (registry_count, wbs_plugin::params::served().len());
+    }
+    counted.1
+}
+
 /// GET /api/osc
 pub fn status() -> Value {
     use std::sync::atomic::Ordering::Relaxed;
-    let addresses = wbs_plugin::params::count();
+    let addresses = served_count();
     let current = state();
     json!({
         "port": serving().map(|served| served.0).unwrap_or_else(port),

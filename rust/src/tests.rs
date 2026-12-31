@@ -458,6 +458,24 @@ fn a_subscriber_follows_the_changes() {
     receive_until(&socket, "/wbs/unsubscribed");
 }
 
+/// Why: every control protocol tells its clients when the tree grows (XTM (Ward-Beck XTM console) issue 260): a
+/// subscriber then lists again, and has the same tree as the others.
+#[test]
+fn a_subscriber_is_told_when_the_tree_grows() {
+    setup();
+    let _turn = lock(&TURNS);
+    let socket = client();
+    socket.send(&Message::new("/wbs/subscribe", vec![Argument::String("/osctest/level".into())]).encode()).unwrap();
+    receive_until(&socket, "/wbs/subscribed");
+    // a module starts later: its parameter joins the registry (another module, so the lists of `osctest` stay)
+    wbs_plugin::params::declare(vec![Parameter::boolean("osctestgrown", "osctestgrown/on", "OSCTEST GROWN · ON").read("/api/osctest", "/on")]);
+    let grown = receive_until(&socket, "/wbs/list/changed");
+    assert_eq!(grown.arguments, vec![Argument::Int(wbs_plugin::params::served().len() as i32)]);
+    assert!(tree::is_answer(&grown), "a notice is never answered");
+    socket.send(&Message::new("/wbs/unsubscribe", vec![]).encode()).unwrap();
+    receive_until(&socket, "/wbs/unsubscribed");
+}
+
 fn tcp() -> TcpStream {
     let stream = TcpStream::connect(("127.0.0.1", port())).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();

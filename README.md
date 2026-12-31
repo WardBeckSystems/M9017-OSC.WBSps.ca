@@ -477,7 +477,7 @@ What goes wrong answers `/wbs/error <address> <why>`.
 | `/wbs/list` | `/wbs/list "faders" "coms" …`: the modules |
 | `/wbs/list <pattern>` | `/wbs/list <address> …` (32 a message), then `/wbs/list/end <count>` |
 | `/wbs/info <address>` | `/wbs/info <address> <label> <kind> <r\|w\|rw\|fire> <tag> [min max unit \| options…]` |
-| `/wbs/subscribe [pattern] [port]` | `/wbs/subscribed <pattern> <seconds>`. Every change that the pattern matches (default `//*`) is sent to you. UDP: to your address (or `port` of it) for 60 s, so send it again to keep it. TCP: while connected. At most 16 |
+| `/wbs/subscribe [pattern] [port]` | `/wbs/subscribed <pattern> <seconds>`. Every change that the pattern matches (default `//*`) is sent to you. UDP: to your address (or `port` of it) for 60 s, so send it again to keep it. TCP: while connected. At most 16 Each time the tree grows (a module started), a subscriber also gets `/wbs/list/changed <count of addresses>`: list again. |
 | `/wbs/unsubscribe` | `/wbs/unsubscribed` |
 
 ### Bundles and time tags

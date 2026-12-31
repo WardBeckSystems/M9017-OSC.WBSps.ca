@@ -25,7 +25,8 @@
 //!   /wbs/subscribe [pattern] [port]  every change that matches (default: all) is sent to the sender (UDP (User
 //!                              Datagram Protocol): at its address, or at `port` of it, for 60 seconds: send it again
 //!                              to keep it; TCP (Transmission Control Protocol): while connected)
-//!                              → /wbs/subscribed <pattern> <seconds>
+//!                              → /wbs/subscribed <pattern> <seconds>; and /wbs/list/changed <count> each time
+//!                              the tree grows (a module started: list again)
 //!   /wbs/unsubscribe           → /wbs/unsubscribed
 //!
 //! A message that goes wrong answers /wbs/error <address> <why>.
@@ -340,7 +341,7 @@ fn text_argument(message: &Message, argument_index: usize) -> Option<String> {
 /// cascade (user, 2026-12-17: "control protocols only pass on real data not data from others").
 pub fn is_answer(message: &Message) -> bool {
     match message.address.as_str() {
-        "/wbs/pong" | "/wbs/error" | "/wbs/subscribed" | "/wbs/unsubscribed" | "/wbs/list/end" => true,
+        "/wbs/pong" | "/wbs/error" | "/wbs/subscribed" | "/wbs/unsubscribed" | "/wbs/list/end" | "/wbs/list/changed" => true,
         "/wbs/version" | "/wbs/control" => !message.arguments.is_empty(),
         "/wbs/list" => message.arguments.len() > 1,
         "/wbs/info" => message.arguments.len() > 1,
