@@ -195,7 +195,7 @@ pub(crate) fn listen(port_number: u16, local: bool, every: std::time::Duration) 
 
 /// Announces the server on Bonjour: `_osc._udp` (OSC) and `_oscjson._tcp` (OSCQuery).
 fn announce(port_number: u16) {
-    let daemon = match mdns_sd::ServiceDaemon::new() {
+    let daemon = match wbs_net::service_daemon() {
         Ok(daemon) => daemon,
         Err(daemon_error) => return wbs_log::warn("OSC", &format!("Bonjour off: {daemon_error}")),
     };
