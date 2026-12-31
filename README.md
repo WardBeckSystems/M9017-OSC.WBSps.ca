@@ -63,6 +63,176 @@ The wire follows the specification at [opensoundcontrol.stanford.edu](https://op
 `spec/OpenSoundControl.org`): OSC 1.0 (Matt Wright, 2002) and the 1.1 additions (Freed and Schmeder, NIME 2009). The
 tests check the bytes against the examples printed in that spec. No code of another OSC library is used.
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- M9017 OSC Server
+- M9017 OSC Try and Send
+- M9017 OSC Monitor
+
+### M9017 OSC Server
+
+#### What it is for
+
+This module lets OSC controllers work the console. OSC (Open Sound Control) is a simple protocol that many tablets, lighting desks and show programs use. Each parameter of the Audio Tap has an OSC address, such as /faders/1/level.
+
+#### How it works
+
+The Audio Tap listens on port 9017, on UDP (User Datagram Protocol) and TCP (Transmission Control Protocol). An address without a value reads the parameter. An address with a value sets it, and the Tap answers the new value. A client that sends /wbs/subscribe gets each change. A read address also works in a web browser, at http://\<computer>:9017.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **CONTROL** | Permits clients to set values and fire actions. When it is off, they can only read. It starts on. |
+| 2 | **PORT** | Shows the port that clients send to: 9017. SHUT means that the port is not open. |
+| 3 | **Network line** | Shows the protocols, and THE NETWORK or THIS COMPUTER ONLY. BONJOUR means that the server announces itself. |
+| 4 | **Counts** | ADDRESSES is the number of parameters. IN and OUT count the messages. BAD counts the messages with errors. TCP counts the connections. LATER counts the bundles that wait for their time. |
+| 5 | **SUBSCRIBERS** | Lists each client that gets changes: its address, its pattern, the number sent and the seconds left. |
+| 6 | **×** | On each subscriber. Stops the changes to that client. |
+| 7 | **Event lines** | Show the last six events of the server. |
+
+#### How to connect an OSC controller
+
+1. Read PORT.
+2. Set the address of this computer and that port in the controller.
+3. Push CONTROL until it lights.
+4. Send /faders/1/level with a value in dB from the controller.
+5. Look at IN and OUT.
+
+**Result:** IN and OUT count up, and fader 1 moves.
+
+#### How to send each change back to a controller
+
+1. Send /wbs/subscribe from the controller, with a pattern such as /faders/\*/level.
+2. Look for its line in SUBSCRIBERS.
+3. Move a fader on the console.
+4. Send /wbs/subscribe again before 60 s are over.
+
+**Result:** The controller follows the console. On TCP it stays subscribed while it is connected.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The PORT line shows NO TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it. |
+| The module shows NOT SERVED: THE PORT IS TAKEN. | Another program on this computer uses port 9017. | Stop that program, or start the Tap with another port in WBS\_OSC\_PORT. |
+| IN counts up, but the console does not move. | CONTROL is off, or the address is wrong. | Push CONTROL until it lights. Then read the reason in MONITOR. |
+| IN does not count up. | The messages do not reach this computer. | Test the address in the controller. If the line shows THIS COMPUTER ONLY, install the Tap with a profile that announces. |
+
+#### Good to know
+
+- There is room for 16 subscribers and 32 TCP connections.
+
+### M9017 OSC Try and Send
+
+#### What it is for
+
+This module sends one OSC message by hand. Use it to find the correct address before you program a controller, or to test another OSC device.
+
+#### How it works
+
+TRY gives the message to this console, exactly as if a client had sent it, and shows the answer. SEND gives the same message to another device on the network. LIST shows which addresses exist.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **ADDRESS** | The OSC address. It starts at /faders/1/level. A pattern can stand for many addresses: \* is any text, and \[1-4\] is one of four characters. |
+| 2 | **VALUE** | The value or values, with a space between them. Leave it empty to read. Use true, false, a number or text. |
+| 3 | **TRY** | Runs the message on this console. Enter in ADDRESS or VALUE does the same. |
+| 4 | **LIST** | Shows each address that ADDRESS matches, 300 lines at most, and their number. |
+| 5 | **Answer screen** | Shows the answers, and then what the message did. An error is marked. |
+| 6 | **HOST** | The address of the other device. |
+| 7 | **PORT** | The OSC port of the other device, 1 to 65535. |
+| 8 | **SEND** | Sends ADDRESS and VALUE to that device. |
+| 9 | **Result line** | Shows how many bytes went to which device, or the error. |
+
+#### How to find the address of a control
+
+1. Type a pattern in ADDRESS, such as /faders/1/\*.
+2. Push LIST.
+3. Read the addresses on the answer screen.
+4. Type one of them in ADDRESS and leave VALUE empty.
+5. Push TRY.
+
+**Result:** The answer screen shows the address and its value now.
+
+#### How to set a value by hand
+
+1. Make sure that CONTROL is lit in OSC SERVER.
+2. Type the address in ADDRESS.
+3. Type the value in VALUE.
+4. Push TRY.
+
+**Result:** The answer shows the new value, and the console moves.
+
+#### How to test another OSC device
+
+1. Type the address that the device knows in ADDRESS.
+2. Type its value in VALUE.
+3. Type HOST and PORT of the device.
+4. Push SEND.
+
+**Result:** The result line shows SENT, and the device acts.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The answer is “no such address”. | The address has an error, or that module is not in this Tap. | Push LIST with a shorter address, such as /faders/\*. |
+| The answer says that CONTROL is off. | OSC is read only. | Push CONTROL in OSC SERVER until it lights. |
+| The result line shows HOST AND PORT FIRST. | HOST is empty, or PORT is not a correct number. | Type both, and push SEND again. |
+| SENT shows, but the device does nothing. | UDP gives no receipt. The port or address is wrong for that device. | Read the OSC port and the addresses in the manual of the device. |
+
+### M9017 OSC Monitor
+
+#### What it is for
+
+This module shows each OSC message that comes in and goes out. Use it to see what a controller really sends, and why a message has no effect.
+
+#### How it works
+
+The Audio Tap writes down each message with its time, its address, its values and what it did. It keeps 5 min at most. The newest line is at the bottom, and the list follows it while you are at the end.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **PAUSE** | Stops the list, so that you can read it. The key lights. Push it again to continue. |
+| 2 | **CLEAR** | Empties the list. |
+| 3 | **Message list** | Shows the time, IN or OUT, the address, the values and the effect of each message. An error is marked. Hold the pointer on a line to read who sent it. |
+
+#### How to find out why a controller does not work
+
+1. Push CLEAR.
+2. Move one control on the controller.
+3. Look for a new IN line.
+4. Read the effect at the end of the line.
+5. Correct the address or the value in the controller.
+
+**Result:** The line shows set 1, and an OUT line shows the new value.
+
+#### How to copy an address from a controller
+
+1. Move the control on the controller.
+2. Push PAUSE.
+3. Read the address on the IN line.
+4. Push PAUSE again.
+
+**Result:** You know the exact address and value that the controller sends.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| No IN line comes. | The controller sends to a different address or port. | Set the address of this computer and the port of OSC SERVER in the controller. |
+| The list does not move. | PAUSE is lit. | Push PAUSE. |
+| A line says “no such address”. | The controller uses the addresses of another product. | Find the correct address with LIST in TRY · SEND, and type it in the controller. |
+<!-- /made:manual -->
+
 ## How to use
 
 <!-- made:use -->
