@@ -40,7 +40,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use tree::Peer;
 use wbs_common::bind::Binding;
-use wbs_common::now_f64;
+use wbs_common::now_seconds;
 
 /// The monitor keeps this many rows, and none older than five minutes (the analysers' rule).
 const ROWS: usize = 2000;
@@ -119,16 +119,16 @@ pub fn set_control(on: bool) {
 }
 
 pub(crate) fn event(message: String) {
-    wbs_log::info("OSC", &message);
+    wbs_log::information("OSC", &message);
     let mut current = state();
-    current.events.push_back((now_f64(), message));
+    current.events.push_back((now_seconds(), message));
     while current.events.len() > EVENTS {
         current.events.pop_front();
     }
 }
 
 fn row(current: &mut State, direction: &str, peer: &Peer, address: &str, arguments: &str, did: &str) {
-    let now = now_f64();
+    let now = now_seconds();
     current.sequence += 1;
     if current.paused {
         return;
@@ -186,7 +186,7 @@ pub(crate) fn listen(port_number: u16, local: bool, every: std::time::Duration) 
     wbs_common::bind::keep_bound_every(every, "OSC", "OSC", port_number, local, bind, move |(udp_socket, tcp_listener)| {
         std::thread::Builder::new().name("osc-udp".into()).spawn(move || server::serve_udp(udp_socket)).ok();
         std::thread::Builder::new().name("osc-tcp".into()).spawn(move || server::serve_tcp(tcp_listener)).ok();
-        wbs_log::info("OSC", &format!("OSC on UDP and TCP {}:{port_number}", if local { "127.0.0.1" } else { "every interface" }));
+        wbs_log::information("OSC", &format!("OSC on UDP and TCP {}:{port_number}", if local { "127.0.0.1" } else { "every interface" }));
         if !local {
             announce(port_number);
         }
@@ -203,7 +203,7 @@ fn announce(port_number: u16) {
     let mut announced = lock(&ANNOUNCED);
     for service in [SERVICE_UDP, SERVICE_JSON] {
         let properties = [("txtvers", "1"), ("tree", "WBS")];
-        if let Ok(information) = mdns_sd::ServiceInfo::new(service, &name, &wbs_sdp::mdns_host(), wbs_net::host_v4().to_string(), port_number, &properties[..]) {
+        if let Ok(information) = mdns_sd::ServiceInfo::new(service, &name, &wbs_sdp::mdns_host(), wbs_net::host_ip_version_4().to_string(), port_number, &properties[..]) {
             let full = information.get_fullname().to_string();
             if daemon.register(information).is_ok() {
                 announced.push(full);
@@ -265,7 +265,7 @@ pub fn monitor(query: &str) -> Value {
     let rows: Vec<&Value> = current.rows.iter().filter(|row| row["n"].as_u64().unwrap_or(0) > since).collect();
     // the first look gets the last 200 only
     let rows: Vec<&Value> = if since == 0 { rows.iter().rev().take(200).rev().copied().collect() } else { rows };
-    json!({"rows": rows, "next": current.sequence, "paused": current.paused, "now": now_f64()})
+    json!({"rows": rows, "next": current.sequence, "paused": current.paused, "now": now_seconds()})
 }
 
 /// POST /api/osc/monitor

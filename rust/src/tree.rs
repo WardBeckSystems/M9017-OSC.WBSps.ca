@@ -32,7 +32,7 @@
 
 use crate::osc::{self, Argument, Message};
 use serde_json::{json, Value};
-use wbs_plugin::params::{self, Entry, Kind, Param};
+use wbs_plugin::params::{self, Entry, Kind, Parameter};
 
 /// This protocol's name and version (/wbs/version).
 pub const PROTOCOL: &str = "WBS OSC 1.0";
@@ -77,7 +77,7 @@ impl Peer {
 }
 
 /// A parameter's OSC address.
-pub fn address(parameter: &Param) -> String {
+pub fn address(parameter: &Parameter) -> String {
     format!("/{}", parameter.path)
 }
 
@@ -102,7 +102,7 @@ pub fn modules() -> Vec<String> {
 }
 
 /// The OSC type tag a parameter's value travels as.
-pub fn tag(parameter: &Param) -> char {
+pub fn tag(parameter: &Parameter) -> char {
     match parameter.kind {
         Kind::Bool => 'i',
         Kind::Number { step, .. } if step >= 1.0 => 'i',
@@ -113,7 +113,7 @@ pub fn tag(parameter: &Param) -> char {
 }
 
 /// A value as an argument, by its parameter's kind.
-pub fn value_argument(parameter: &Param, value: &Value) -> Argument {
+pub fn value_argument(parameter: &Parameter, value: &Value) -> Argument {
     match (&parameter.kind, value) {
         (_, Value::Null) => Argument::Nil,
         (Kind::Bool, value) => Argument::Int(truthy_json(value) as i32),
@@ -163,7 +163,7 @@ fn number(argument: &Argument) -> Option<f64> {
 }
 
 /// An argument as the value of a parameter (its kind's JSON (JavaScript Object Notation)), or why it cannot be.
-pub fn argument_value(parameter: &Param, argument: &Argument) -> Result<Value, String> {
+pub fn argument_value(parameter: &Parameter, argument: &Argument) -> Result<Value, String> {
     match &parameter.kind {
         Kind::Bool => Ok(json!(truthy(argument))),
         Kind::Number { .. } => number(argument)
@@ -191,7 +191,7 @@ pub fn argument_value(parameter: &Param, argument: &Argument) -> Result<Value, S
     }
 }
 
-fn access(parameter: &Param) -> &'static str {
+fn access(parameter: &Parameter) -> &'static str {
     match (parameter.kind == Kind::Action, parameter.get.is_some(), parameter.set.is_some()) {
         (true, _, _) => "fire",
         (_, true, true) => "rw",
@@ -305,7 +305,7 @@ fn allowed(peer: &Peer) -> Result<(), String> {
     peer.may_write().then_some(()).ok_or_else(|| wbs_common::guard::CONTROL_PEER_REFUSAL.to_string())
 }
 
-fn set_value(parameter: &Param, value: &Value) -> Result<Value, String> {
+fn set_value(parameter: &Parameter, value: &Value) -> Result<Value, String> {
     if !crate::control() {
         return Err("CONTROL is off: OSC is read only".into());
     }
@@ -316,7 +316,7 @@ fn set_value(parameter: &Param, value: &Value) -> Result<Value, String> {
     Ok(params::value(&parameter.path))
 }
 
-fn fire(parameter: &Param) -> Result<(), String> {
+fn fire(parameter: &Parameter) -> Result<(), String> {
     if !crate::control() {
         return Err("CONTROL is off: OSC is read only".into());
     }

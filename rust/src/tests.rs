@@ -11,7 +11,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, UdpSocket};
 use std::sync::Once;
 use std::time::Duration;
-use wbs_plugin::params::Param;
+use wbs_plugin::params::Parameter;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 // ── The wire ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -239,11 +239,11 @@ fn setup() {
         std::env::set_var("WBS_DRY_RUN", "1");
         wbs_plugin::register(&TestModule);
         wbs_plugin::params::declare(vec![
-            Param::number("osctest", "osctest/level", "OSCTEST · LEVEL", -60.0, 12.0, "dB", 0.5).read("/api/osctest", "/level").write("/api/osctest", r#"{"level": $v}"#),
-            Param::boolean("osctest", "osctest/on", "OSCTEST · ON").read("/api/osctest", "/on").write("/api/osctest", r#"{"on": $v}"#),
-            Param::options("osctest", "osctest/mode", "OSCTEST · MODE", &["A", "B", "C"]).read("/api/osctest", "/mode").write("/api/osctest", r#"{"mode": $v}"#),
-            Param::action("osctest", "osctest/reset", "OSCTEST · RESET").write("/api/osctest", r#"{"reset": true}"#),
-            Param::number("osctest", "osctest/temp", "OSCTEST · TEMP", 0.0, 100.0, "C", 0.1).read("/api/osctest", "/temp"),
+            Parameter::number("osctest", "osctest/level", "OSCTEST · LEVEL", -60.0, 12.0, "dB", 0.5).read("/api/osctest", "/level").write("/api/osctest", r#"{"level": $v}"#),
+            Parameter::boolean("osctest", "osctest/on", "OSCTEST · ON").read("/api/osctest", "/on").write("/api/osctest", r#"{"on": $v}"#),
+            Parameter::options("osctest", "osctest/mode", "OSCTEST · MODE", &["A", "B", "C"]).read("/api/osctest", "/mode").write("/api/osctest", r#"{"mode": $v}"#),
+            Parameter::action("osctest", "osctest/reset", "OSCTEST · RESET").write("/api/osctest", r#"{"reset": true}"#),
+            Parameter::number("osctest", "osctest/temp", "OSCTEST · TEMP", 0.0, 100.0, "C", 0.1).read("/api/osctest", "/temp"),
         ]);
         wbs_plugin::params::refresh(None);
         start();

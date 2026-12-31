@@ -417,7 +417,7 @@ fn http(stream: TcpStream, far: &SocketAddr, local: &str) {
         let ok = match method.as_str() {
             "GET" | "HEAD" => {
                 let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
-                let path = wbs_common::pct_decode(path);
+                let path = wbs_common::percent_decode(path);
                 let attribute = query.split('&').next().unwrap_or("").split('=').next().unwrap_or("").to_ascii_uppercase();
                 let (status, answer) = tree::oscquery(if path.is_empty() { "/" } else { &path }, &attribute);
                 let body = if status == 204 { String::new() } else { answer.to_string() };
