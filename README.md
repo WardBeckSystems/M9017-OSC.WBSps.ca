@@ -238,29 +238,7 @@ The Audio Tap writes down each message with its time, its address, its values an
 <!-- made:use -->
 Open the XTM at [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M9017 OSC Server**
-
-1. WATCH PORT. Clients send to this port.
-2. WATCH CONTROL: lit lets clients set.
-3. WATCH IN count up when a client sends.
-
-**M9017 OSC Try and Send**
-
-1. WATCH CONTROL lit on OSC SERVER.
-2. TYPE an address, such as /faders/1/level.
-3. TYPE a VALUE.
-4. PUSH TRY to set it.
-5. TYPE HOST and PORT of a device.
-6. PUSH SEND.
-7. WATCH OUT count up.
-
-**M9017 OSC Monitor**
-
-1. SET your client to the OSC SERVER PORT.
-2. WATCH a new IN line.
-3. WATCH the OUT line with the answer.
-4. PUSH PAUSE to hold the lines.
-5. WATCH the lines stop.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 ## Controls
